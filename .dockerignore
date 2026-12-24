@@ -1,6 +1,7 @@
 *
 !package.json
 !package-lock.json
+!.npmrc
 !astro.config.mjs
 !tsconfig.json
 !src
