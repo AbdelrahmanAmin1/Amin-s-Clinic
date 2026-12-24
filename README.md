@@ -26,7 +26,7 @@ npm run build
 npm run test:browser   # the built site in Chrome
 ```
 
-GitHub runs all of these on every push. It also starts the server set-up from DEPLOY.md and books a turn on it.
+GitHub runs all of these on every push, and books a turn as an iPhone too. It also starts the server set-up from DEPLOY.md and books a turn on it.
 
 ## Where things are
 

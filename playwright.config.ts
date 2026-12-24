@@ -1,4 +1,4 @@
-import { defineConfig } from '@playwright/test';
+import { defineConfig, devices } from '@playwright/test';
 import type { Lang } from './src/lib/cairo';
 
 const wide = { width: 1440, height: 900 };
@@ -26,5 +26,7 @@ export default defineConfig<{ lang: Lang }>({
     { name: 'Arabic phone', testMatch: 'booking.spec.ts', use: { lang: 'ar', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } },
     { name: 'Arabic desktop', testMatch: 'booking.spec.ts', use: { lang: 'ar' } },
     { name: 'English desktop', testMatch: 'booking.spec.ts', use: { lang: 'en' } },
+    // Safari's engine is a separate download, so only GitHub runs this one.
+    ...(process.env.CI ? [{ name: 'iPhone', testMatch: 'booking.spec.ts', use: { ...devices['iPhone 15'], launchOptions: {}, lang: 'ar' as const } }] : []),
   ],
 });
