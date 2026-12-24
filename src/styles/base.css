@@ -56,8 +56,10 @@ img, svg { max-width: 100%; }
 img { display: block; height: auto; }
 h1, h2, h3, h4 { font-weight: 700; line-height: 1.15; text-wrap: balance; }
 p { text-wrap: pretty; }
-/* Phone numbers stay on one line. */
+/* Phone numbers stay on one line, in the order you dial them. Without the
+   second rule, spaces between Arabic digits put the last group first. */
 bdi { white-space: nowrap; }
+bdi[dir='ltr'], input[type='tel'] { unicode-bidi: isolate-override; }
 a { color: inherit; }
 button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
 button { cursor: pointer; }

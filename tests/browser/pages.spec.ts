@@ -62,6 +62,24 @@ for (const [name, open] of Object.entries(pages)) {
   });
 }
 
+test('phone numbers read in the order you dial them', async ({ page, clinic }) => {
+  const { code } = await clinic.book(TONIGHT);
+  for (const path of ['/', '/privacy', `/t/${code}`]) {
+    await page.goto(path);
+    await drawAll(page);
+    const groups = await page.locator('bdi[dir=ltr]:visible').evaluateAll((all) =>
+      all.map((e) => [...e.textContent!.matchAll(/\S+/g)].map((m) => {
+        const part = document.createRange();
+        part.setStart(e.firstChild!, m.index);
+        part.setEnd(e.firstChild!, m.index + m[0].length);
+        return { text: m[0], left: part.getBoundingClientRect().left };
+      })),
+    );
+    expect(groups.length, path).toBeGreaterThan(0);
+    for (const g of groups) expect(g.toSorted((a, b) => a.left - b.left).map((x) => x.text), path).toEqual(['٠٢', '٢٧٧٨', '٨٥٤١']);
+  }
+});
+
 for (const lang of ['ar', 'en'] as const) {
   test.describe(`${lang} drawings`, () => {
     test.beforeEach(({ page }) => page.goto(lang === 'en' ? '/en/' : '/'));

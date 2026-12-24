@@ -1,6 +1,6 @@
 /** The turn as a calendar file. */
 import type { APIRoute } from 'astro';
-import { ADDRESS, PHONE_SHOWN } from '../../../content/clinic';
+import { ADDRESS, PHONE } from '../../../content/clinic';
 import { pages } from '../../../content/pages';
 import { ui } from '../../../content/ui';
 import { addDays, cairoInstant, digits, span, toClock, type Day } from '../../../lib/cairo';
@@ -31,7 +31,8 @@ export const GET: APIRoute = ({ params, url }) => {
     end: moment(b.day, exact ? Math.max(from + 15, Math.min(end, from + 30)) : end),
     title: u.turnWith(b.turn, pages[b.lang].name),
     place: ADDRESS[b.lang],
-    notes: `${exact ? `${u.aroundNote}\n` : ''}${u.call}: ${digits(PHONE_SHOWN, b.lang)}`,
+    // No spaces in the number: in plain Arabic text they would turn its groups around.
+    notes: `${exact ? `${u.aroundNote}\n` : ''}${u.call}: ${digits(PHONE, b.lang)}`,
     url: publicUrl(`${b.lang === 'en' ? '/en' : ''}/t/${b.code}`, url),
     remind: 120,
   });

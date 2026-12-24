@@ -131,11 +131,15 @@ test('refuses requests that make no sense', async ({ clinic }) => {
 });
 
 test('the calendar file holds the right moment', async ({ clinic }) => {
-  await clinic.book(TONIGHT);
+  const calendar = async (code: string) => {
+    const res = await fetch(`${clinic.url}/api/tickets/${code}.ics`);
+    expect(res.headers.get('content-type')).toContain('text/calendar');
+    return (await res.text()).replace(/\r\n /g, '');
+  };
+  // One unbroken number, so no calendar can put its parts in the wrong order.
+  expect(await calendar((await clinic.book(TONIGHT)).code)).toContain('٠٢٢٧٧٨٨٥٤١');
   const { code } = await clinic.book(TONIGHT, { lang: 'en' });
-  const res = await fetch(`${clinic.url}/api/tickets/${code}.ics`);
-  expect(res.headers.get('content-type')).toContain('text/calendar');
-  const file = (await res.text()).replace(/\r\n /g, '');
+  const file = await calendar(code);
   // Turn 2 is at 6:15 PM in Cairo, two hours ahead of UTC in winter.
   expect(file).toContain('DTSTART:20270102T161500Z');
   expect(file).toContain('SUMMARY:Turn 2 with Dr. Amin');
