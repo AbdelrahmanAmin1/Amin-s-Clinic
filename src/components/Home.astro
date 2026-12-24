@@ -1,0 +1,41 @@
+---
+/** The whole home page, in either language. */
+import BookingDesk from './BookingDesk.astro';
+import CallBar from './CallBar.astro';
+import Care from './Care.astro';
+import ClinicData from './ClinicData.astro';
+import Doctor from './Doctor.astro';
+import Footer from './Footer.astro';
+import Header from './Header.astro';
+import LiverTissue from './LiverTissue.astro';
+import Opening from './Opening.astro';
+import Page from './Page.astro';
+import Papers from './Papers.astro';
+import Visit from './Visit.astro';
+import { pages } from '../content/pages';
+import type { Lang } from '../lib/cairo';
+import { homeData, hoursData } from '../server/home';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = pages[lang];
+const live = homeData();
+const hours = hoursData();
+---
+
+<Page lang={lang} description={`${t.description} ${live.online ? t.booking.online : t.booking.phone}`} paths={{ ar: '/', en: '/en/' }}>
+  <ClinicData slot="head" lang={lang} week={hours.week} />
+  <a class="skip" href="#main">{t.skip}</a>
+  <Header lang={lang} otherPath={t.other.home} />
+  <main id="main">
+    <Opening lang={lang} {...live} />
+    <BookingDesk lang={lang} {...live} />
+    <Care lang={lang} />
+    <LiverTissue lang={lang} />
+    <Doctor lang={lang} />
+    <Papers lang={lang} />
+    <Visit lang={lang} {...hours} />
+  </main>
+  <Footer lang={lang} otherPath={t.other.home} />
+  <CallBar lang={lang} />
+</Page>

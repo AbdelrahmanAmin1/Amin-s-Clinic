@@ -1,0 +1,278 @@
+---
+/** The clinic screen: sign in, then run the evening. */
+import ClinicShell from '../../components/ClinicShell.astro';
+import Page from '../../components/Page.astro';
+import { digits, isDay, sayDay, sayHours } from '../../lib/cairo';
+import { patients } from '../../lib/counts';
+import { international } from '../../lib/phone';
+import { COOKIE, SESSION_DAYS, checkPassword, endSession, hasPassword, startSession } from '../../server/auth';
+import { clinicState } from '../../server/clinic';
+import { isSecure, signedIn } from '../../server/http';
+import { MINUTE, count, forgive, tooMany, visitor } from '../../server/limits';
+import { clinicDb } from '../../server/live';
+import type { Booking } from '../../server/queue';
+
+const db = clinicDb();
+let problem = '';
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  if (form.has('out')) {
+    endSession(db, Astro.cookies.get(COOKIE)?.value);
+    Astro.cookies.delete(COOKIE, { path: '/' });
+    return Astro.redirect('/clinic', 303);
+  }
+  const who = `login:${visitor(Astro.request, Astro.clientAddress)}`;
+  if (tooMany(who, 8, 15 * MINUTE)) {
+    problem = 'محاولات كثيرة. انتظر ربع ساعة ثم حاول مرة أخرى.';
+    Astro.response.status = 429;
+  } else {
+    // Counted before the check, so many tries at once can't slip through.
+    count(who);
+    if (await checkPassword(db, String(form.get('password') ?? ''))) {
+      forgive(who);
+      Astro.cookies.set(COOKIE, startSession(db), {
+        path: '/', httpOnly: true, sameSite: 'strict', secure: isSecure(Astro.request, Astro.url), maxAge: SESSION_DAYS * 86_400,
+      });
+      return Astro.redirect('/clinic', 303);
+    }
+    problem = 'كلمة السر غير صحيحة.';
+    Astro.response.status = 401;
+  }
+}
+
+const inside = signedIn(Astro.cookies);
+const asked = Astro.url.searchParams.get('day');
+const s = inside ? clinicState(db, isDay(asked) ? asked : null) : null;
+
+const d = (n: number | string) => digits(n, 'ar');
+const live = s?.plan.day === s?.today;
+const by = (status: Booking['status']) => s?.bookings.filter((b) => b.status === status) ?? [];
+const now = by('in')[0];
+const waiting = by('waiting');
+const next = waiting[0];
+const active = s?.bookings.filter((b) => b.status !== 'cancelled') ?? [];
+const gone = by('cancelled');
+const label = { waiting: 'في الانتظار', in: 'مع الدكتور', done: 'انتهى', absent: 'لم يحضر', cancelled: 'ملغي' } as const;
+const name = (b: Booking) => b.name ?? '(حُذف الاسم)';
+const act = (body: object) => JSON.stringify(body);
+const past = !!s && s.plan.day < s.today;
+const alarms = s?.days.filter((x) => !x.open && x.waiting > 0) ?? [];
+---
+
+{!s ? (
+  <Page lang="ar" title="دخول | شاشة العيادة" hidden>
+    <main class="gate" id="main">
+      <form method="post" action="/clinic">
+        <h1>الاستقبال</h1>
+        {hasPassword(db) ? (
+          <Fragment>
+            <label for="pw">كلمة السر</label>
+            <input id="pw" name="password" type="password" autocomplete="current-password" required aria-describedby="bad" />
+            <p class="bad" id="bad" role="alert">{problem}</p>
+            <button class="btn">دخول</button>
+          </Fragment>
+        ) : (
+          <p>لم تُحدَّد كلمة السر بعد. شغّل أمر <bdi dir="ltr">set-password</bdi> على الخادم، والخطوات في ملف <bdi dir="ltr">DEPLOY.md</bdi>.</p>
+        )}
+        <p><a class="link" href="/">موقع المرضى</a></p>
+      </form>
+    </main>
+  </Page>
+) : (
+  <ClinicShell title="الأدوار" here="queue">
+    {!s.settings.online && (
+      <div class="notice">
+        الحجز من الموقع متوقف. المرضى يرون رقم التليفون فقط.
+        <div><button class="act dark" type="button" id="turn-on" data-act={act({ do: 'settings', online: true })}>شغّل الحجز من الموقع</button></div>
+      </div>
+    )}
+    {alarms.map((x) => (
+      <p class="notice"><a href={`/clinic?day=${x.day}`}>{sayDay(x.day, 'ar')}</a> مغلق، ولكن فيه {patients(x.waiting, 'ar')} في الانتظار. اتصل بهم.</p>
+    ))}
+
+    <nav class="days" aria-label="اختر المساء">
+      {s.days.filter((x) => x.open || x.waiting || x.day === s.today || x.day === s.plan.day).map((x) => (
+        <a href={x.day === s.today ? '/clinic' : `/clinic?day=${x.day}`} aria-current={x.day === s.plan.day ? 'date' : undefined}>
+          <b>{x.day === s.today ? 'الليلة' : sayDay(x.day, 'ar', 'weekday')}</b>
+          <span>{sayDay(x.day, 'ar', 'date')}</span>
+          <span>{x.open ? `${d(x.waiting)} من ${d(x.capacity)}` : 'مغلق'}</span>
+        </a>
+      ))}
+    </nav>
+
+    <div class="head-row">
+      <h1>{sayDay(s.plan.day, 'ar')}</h1>
+      <p class="quiet">{s.plan.open ? sayHours(s.plan.opens, s.plan.closes, 'ar') : 'العيادة مغلقة'}</p>
+    </div>
+
+    {live && (
+      <section class="now" aria-label="النداء">
+        <p class="hex" data-lit={now ? '' : undefined}>{now ? d(now.turn) : ''}</p>
+        <div>
+          <p class="quiet">{now ? 'مع الدكتور الآن' : 'لا أحد مع الدكتور الآن'}</p>
+          {now && <p class="who">{name(now)}</p>}
+          {(next || now) && (
+            <button class="btn" type="button" id="next" data-act={act({ do: 'next', inside: now?.id ?? null })}>
+              {next ? `${now ? 'التالي' : 'ابدأ'}: الدور ${d(next.turn)}، ${name(next)}` : 'انتهى الكشف الأخير'}
+            </button>
+          )}
+        </div>
+      </section>
+    )}
+
+    <div class="cols">
+      <section aria-labelledby="list-title">
+        <h2 id="list-title">القائمة</h2>
+        <p class="quiet">
+          {active.length ? [
+            waiting.length && `${d(waiting.length)} في الانتظار`,
+            by('done').length && `${d(by('done').length)} انتهى`,
+            by('absent').length && `${d(by('absent').length)} لم يحضر`,
+          ].filter(Boolean).join('، ') : 'لا توجد أدوار محجوزة.'}
+        </p>
+        <ol class="list">
+          {active.map((b) => (
+            <li class={b.status}>
+              <span class="turn">{d(b.turn)}</span>
+              <div class="body">
+                <p><b>{name(b)}</b> <span class="state">{label[b.status]}</span></p>
+                <p class="quiet">{b.visit === 'new' ? 'كشف جديد' : 'متابعة'}، {b.source === 'web' ? 'حجز من الموقع' : 'أضافته العيادة'}</p>
+                {b.phone && (
+                  <p class="reach">
+                    <a href={`tel:${international(b.phone)}`}><bdi dir="ltr">{d(b.phone)}</bdi></a>
+                    <a href={`https://wa.me/${international(b.phone).slice(1)}`} target="_blank" rel="noopener">واتساب</a>
+                  </p>
+                )}
+              </div>
+              <div class="do">
+                {live && (b.status === 'waiting' || b.status === 'absent') && <button class="act dark" type="button" id={`call-${b.id}`} data-act={act({ do: 'status', id: b.id, to: 'in' })}>نداء الآن</button>}
+                {live && (b.status === 'waiting' || b.status === 'in') && <button class="act" type="button" id={`miss-${b.id}`} data-act={act({ do: 'status', id: b.id, to: 'absent' })}>لم يحضر</button>}
+                {(b.status === 'done' || b.status === 'absent') && !past && <button class="act" type="button" id={`back-${b.id}`} data-act={act({ do: 'status', id: b.id, to: 'waiting' })}>إعادة للانتظار</button>}
+                {b.status === 'waiting' && !past && <button class="act warn" type="button" id={`off-${b.id}`} data-act={act({ do: 'status', id: b.id, to: 'cancelled' })}>إلغاء</button>}
+              </div>
+            </li>
+          ))}
+        </ol>
+        {gone.length > 0 && (
+          <details class="gone">
+            <summary>أدوار ملغاة ({d(gone.length)})</summary>
+            <ul>{gone.map((b) => <li>الدور {d(b.turn)}، {name(b)}</li>)}</ul>
+          </details>
+        )}
+      </section>
+
+      {!past && (
+        <div class="side">
+          {s.plan.open && (
+            <form data-act="add" id="add">
+              <h2>أضف مريضًا</h2>
+              <p class="quiet">لمن يحجز بالتليفون أو يحضر بلا حجز.</p>
+              <input type="hidden" name="day" value={s.plan.day} />
+              <input type="checkbox" name="beyond" checked={s.next.beyond} hidden />
+              <label>الاسم <input name="name" type="text" maxlength="60" autocomplete="off" required /></label>
+              <label>التليفون (اختياري) <input name="phone" type="tel" dir="ltr" maxlength="24" autocomplete="off" /></label>
+              <div class="pair">
+                <label class="tick"><input type="radio" name="visit" value="new" checked /> كشف جديد</label>
+                <label class="tick"><input type="radio" name="visit" value="follow" /> متابعة</label>
+              </div>
+              {s.next.beyond && <p class="notice">اكتمل عدد هذا المساء. سيُضاف المريض بعد آخر دور.</p>}
+              <button class="btn">أضف في الدور {d(s.next.turn)}</button>
+            </form>
+          )}
+          <form data-act="evening" id="evening">
+            <h2>هذا المساء فقط</h2>
+            <p class="quiet">أغلقه أو غيّر مواعيده دون تغيير باقي الأسبوع.</p>
+            {waiting.length > 0 && <p class="notice">فيه {patients(waiting.length, 'ar')} في الانتظار. إذا غيّرته فاتصل بهم.</p>}
+            <input type="hidden" name="day" value={s.plan.day} />
+            <label class="tick"><input type="checkbox" name="open" checked={s.plan.open} /> العيادة مفتوحة</label>
+            <div class="times">
+              <label>من <input type="time" name="opens" value={s.plan.opens} required /></label>
+              <label>إلى <input type="time" name="closes" value={s.plan.closes} required /></label>
+              <label>عدد الأدوار <input type="number" name="capacity" min="1" max="30" value={s.plan.capacity} required /></label>
+            </div>
+            <div class="do">
+              <button class="act dark">احفظ هذا المساء</button>
+              {s.plan.from === 'evening' && <button class="act" type="button" id="reset" data-act={act({ do: 'reset', day: s.plan.day })}>ارجع للمواعيد المعتادة</button>}
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  </ClinicShell>
+)}
+
+<style>
+  .gate { display: grid; place-items: center; min-height: 100svh; padding: 24px; background: var(--night); color: var(--glass); }
+  .gate form { display: grid; gap: 14px; width: min(100%, 360px); }
+  .gate h1 { font: 400 84px/1.15 var(--kufic); font-variant-ligatures: normal; }
+  .gate label { font-weight: 650; }
+  .gate input { min-height: 58px; padding: 10px 16px; border: 0; border-radius: 3px; background: var(--glass); color: var(--ink); }
+  .bad { color: #ffc2b1; font-weight: 600; }
+  .bad:empty { display: none; }
+
+  .notice { margin-block-end: 18px; }
+  .days { display: flex; gap: 10px; margin-inline: calc(-1 * var(--gutter)); padding: 4px var(--gutter) 12px; overflow-x: auto; scrollbar-width: thin; }
+  .days a { flex: none; display: grid; min-width: 104px; padding: 8px 14px; background: #dce4e0; font-size: 15px; line-height: 1.45; text-decoration: none; }
+  .days a:hover { background: #cdd8d3; }
+  .days a[aria-current] { background: var(--liver); color: var(--glass); }
+  .head-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; margin-block: 22px 18px; }
+
+  .now { display: flex; align-items: center; gap: 24px; padding: 22px clamp(18px, 3vw, 34px); background: var(--liver); color: var(--glass); }
+  :global(#clinic) .now .quiet { color: var(--eosin); }
+  .hex {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 118px;
+    height: 136px;
+    background: #35100d;
+    color: var(--ink);
+    font-size: 62px;
+    font-weight: 780;
+    line-height: 1;
+    clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  }
+  .hex[data-lit] { background: var(--bile); }
+  .who { font-size: 26px; font-weight: 740; line-height: 1.35; }
+  .now .btn { margin-block-start: 12px; }
+
+  .cols { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: 34px clamp(24px, 4vw, 56px); align-items: start; margin-block-start: 34px; }
+  .list { margin-block-start: 12px; }
+  .list li { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; padding-block: 14px; border-block-start: 2px solid #cbd6d1; }
+  .turn {
+    display: grid;
+    place-items: center;
+    width: 50px;
+    height: 58px;
+    background: #d5deda;
+    font-size: 23px;
+    font-weight: 760;
+    clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  }
+  .in .turn { background: var(--bile); }
+  .done, .absent { color: #5d4540; }
+  .state { margin-inline-start: 8px; font-size: 14px; font-weight: 650; color: #5d4540; }
+  .in .state { color: #6a4c00; }
+  .absent .state { color: #8f2613; }
+  .do { display: flex; flex-wrap: wrap; gap: 8px; }
+  .gone { margin-block-start: 18px; }
+  .gone summary { cursor: pointer; font-weight: 600; }
+
+  .side { display: grid; gap: 40px; }
+  .side form { display: grid; gap: 12px; }
+  .pair { display: flex; flex-wrap: wrap; gap: 4px 26px; }
+  .times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .reach { display: flex; flex-wrap: wrap; gap: 2px 20px; }
+  .reach a { padding-block: 4px; }
+
+  @media (max-width: 900px) {
+    .cols { grid-template-columns: minmax(0, 1fr); }
+    .now { flex-wrap: wrap; }
+    .hex { width: 88px; height: 102px; font-size: 48px; }
+    .now > div { flex: 1 1 240px; }
+    .now .btn { width: 100%; }
+    .list li { grid-template-columns: 52px minmax(0, 1fr); }
+    .list .do { grid-column: 1 / -1; }
+  }
+</style>

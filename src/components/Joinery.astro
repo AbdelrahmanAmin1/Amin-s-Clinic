@@ -1,0 +1,35 @@
+---
+/** Shapes and shading every screen drawing shares. Goes inside an <svg>. */
+import { hexPath, rays } from '../lib/lattice';
+
+interface Props {
+  /** Keeps the names apart when a page has several screens. */
+  id: string;
+}
+const { id } = Astro.props;
+const S = 100;
+
+// Half of a turned post, seen from the side: collar, ring, vase, and the ball in the middle.
+const top = 'M11-5H15C15-3.4 17-3.4 17-4.6C17-8.4 22.5-8.4 22.5-4.6C22.5-3.4 24-3.6 25-4C31-5.4 36-9.4 40.5-7.6C42.4-6.8 42.2-4.6 43.6-4.6C43.6-12 56.4-12 56.4-4.6C57.8-4.6 57.6-6.8 59.5-7.6C64-9.4 69-5.4 75-4C76-3.6 77.5-3.4 77.5-4.6C77.5-8.4 83-8.4 83-4.6C83-3.4 85-3.4 85-5H89';
+const under = 'V5H85C85 3.4 83 3.4 83 4.6C83 8.4 77.5 8.4 77.5 4.6C77.5 3.4 76 3.6 75 4C69 5.4 64 9.4 59.5 7.6C57.6 6.8 57.8 4.6 56.4 4.6C56.4 12 43.6 12 43.6 4.6C42.2 4.6 42.4 6.8 40.5 7.6C36 9.4 31 5.4 25 4C24 3.6 22.5 3.4 22.5 4.6C22.5 8.4 17 8.4 17 4.6C17 3.4 15 3.4 15 5H11Z';
+const spindle = top + under;
+---
+
+<defs>
+  <radialGradient id={`${id}-lit`} cx="0" cy="0" r="100" gradientUnits="userSpaceOnUse">
+    <stop offset=".3" class="lit-a" /><stop offset=".68" class="lit-b" /><stop offset="1" class="lit-c" />
+  </radialGradient>
+  <radialGradient id={`${id}-nxt`} cx="0" cy="0" r="100" gradientUnits="userSpaceOnUse">
+    <stop offset=".3" class="nxt-a" /><stop offset=".7" class="nxt-b" /><stop offset="1" class="nxt-c" />
+  </radialGradient>
+  <linearGradient id={`${id}-w`} x1="0" y1="-12" x2="0" y2="12" gradientUnits="userSpaceOnUse">
+    <stop offset=".08" class="wood-a" /><stop offset=".45" class="wood-b" /><stop offset=".95" class="wood-c" />
+  </linearGradient>
+  <radialGradient id={`${id}-b`} cx="34%" cy="30%" r="72%">
+    <stop offset="0" class="bead-a" /><stop offset=".45" class="wood-b" /><stop offset="1" class="wood-c" />
+  </radialGradient>
+  <path id={`${id}-pane`} d={hexPath({ x: 0, y: 0 }, S, 0.97)} />
+  <path id={`${id}-r`} d={rays(S, 24, 0.5)} />
+  <path id={`${id}-s`} fill={`url(#${id}-w)`} d={spindle} />
+  <circle id={`${id}-p`} r="16" fill={`url(#${id}-b)`} />
+</defs>

@@ -1,0 +1,64 @@
+---
+import '@fontsource/qahiri/400.css';
+import '@fontsource-variable/fustat/wght.css';
+import '../styles/base.css';
+import qahiriArabic from '@fontsource/qahiri/files/qahiri-arabic-400-normal.woff2?url';
+import fustatArabic from '@fontsource-variable/fustat/files/fustat-arabic-wght-normal.woff2?url';
+import fustatLatin from '@fontsource-variable/fustat/files/fustat-latin-wght-normal.woff2?url';
+import { pages } from '../content/pages';
+import type { Lang } from '../lib/cairo';
+import { publicUrl } from '../server/http';
+
+interface Props {
+  lang: Lang;
+  title?: string;
+  description?: string;
+  /** Address of this page in each language, for search engines and the language link. */
+  paths?: Record<Lang, string>;
+  /** Private pages (tickets, the clinic screen) stay out of search engines. */
+  hidden?: boolean;
+}
+
+const { lang, paths, hidden = false } = Astro.props;
+const t = pages[lang];
+const title = Astro.props.title ?? t.title;
+const description = Astro.props.description ?? t.description;
+const url = (path: string) => publicUrl(path, Astro.url);
+---
+
+<!doctype html>
+<html lang={lang} dir={t.dir}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#240909" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href={qahiriArabic} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={lang === 'ar' ? fustatArabic : fustatLatin} as="font" type="font/woff2" crossorigin />
+    {hidden && <meta name="robots" content="noindex, nofollow" />}
+    {!hidden && paths && (
+      <Fragment>
+        <link rel="canonical" href={url(paths[lang])} />
+        <link rel="alternate" hreflang="ar" href={url(paths.ar)} />
+        <link rel="alternate" hreflang="en" href={url(paths.en)} />
+        <link rel="alternate" hreflang="x-default" href={url(paths.ar)} />
+        <meta property="og:type" content="website" />
+        <meta property="og:title" content={title} />
+        <meta property="og:description" content={description} />
+        <meta property="og:url" content={url(paths[lang])} />
+        <meta property="og:locale" content={lang === 'ar' ? 'ar_EG' : 'en_GB'} />
+        <meta property="og:image" content={url('/share.jpg')} />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:alt" content={t.name} />
+        <meta name="twitter:card" content="summary_large_image" />
+      </Fragment>
+    )}
+    <slot name="head" />
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

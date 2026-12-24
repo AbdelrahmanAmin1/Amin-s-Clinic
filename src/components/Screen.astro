@@ -1,0 +1,96 @@
+---
+/**
+ * The mashrabiya screen. The opening holds the portrait, or whatever is put in
+ * it, and each window around it is one turn.
+ */
+import '../styles/screen.css';
+import portrait from '../assets/doctor-portrait.webp';
+import Joinery from './Joinery.astro';
+import Window from './Window.astro';
+import { OPENING, SQ3, beadPath, edgePath, edges, field, hexPath, joints, outline, rays, ringsFor, spindles, windows } from '../lib/lattice';
+import type { WindowState } from '../lib/evening';
+
+interface Props {
+  id: string;
+  /** One entry per turn, in order. Empty when there is no evening to show. */
+  states: WindowState[];
+  /** What each window says. */
+  text: (turn: number, state: WindowState) => string;
+  /** What the picture says, for people who can't see it. */
+  label: string;
+  photo?: boolean;
+}
+
+const { id, states, text, label, photo = false } = Astro.props;
+
+const S = 100;
+const rings = ringsFor(states.length);
+const REACH = 7;
+
+const cells = field(REACH);
+const slots = windows(states.length || 12);
+const isSlot = new Set(slots.map((c) => `${c.q},${c.r}`));
+const panels = cells.filter((c) => c.ring >= 2 && c.ring <= rings && !isSlot.has(`${c.q},${c.r}`));
+
+// Frames, grouped by how far out they are so the carved lattice can fade.
+const all = edges(cells).filter((e) => !e.cells.every((c) => c.ring <= 1));
+const depth = (e: (typeof all)[number]) => Math.min(...e.cells.map((c) => c.ring));
+const near = all.filter((e) => e.cells.some((c) => c.ring <= rings));
+const far = Array.from({ length: REACH - rings }, (_, i) => ({
+  frame: all.filter((e) => depth(e) === rings + 1 + i),
+  cells: cells.filter((c) => c.ring === rings + 1 + i),
+}));
+
+const half = { w: (rings + 0.5) * SQ3 * S + 16, h: (1.5 * rings + 1) * S + 16 };
+const viewBox = [-half.w, -half.h, half.w * 2, half.h * 2].map((v) => Math.round(v)).join(' ');
+
+const opening = outline(OPENING, S);
+---
+
+<svg class="screen" viewBox={viewBox} role="img" aria-label={label}>
+  <Joinery id={id} />
+  <defs>
+    <clipPath id={`${id}-open`}><path d={opening} /></clipPath>
+    <radialGradient id={`${id}-dim`} cx="0" cy="-10" r="300" gradientUnits="userSpaceOnUse">
+      <stop offset=".5" class="dim-a" /><stop offset=".95" class="dim-b" />
+    </radialGradient>
+    <radialGradient id={`${id}-air`} cx="0" cy="0" r="780" gradientUnits="userSpaceOnUse">
+      <stop offset="0" class="air-a" /><stop offset="1" class="air-b" />
+    </radialGradient>
+    <path id={`${id}-o`} d={opening} />
+    {far.map((f, i) => <path id={`${id}-e${i}`} d={edgePath(f.frame, S)} />)}
+  </defs>
+
+  <circle r="780" fill={`url(#${id}-air)`} />
+
+  {far.map((f, i) => (
+    <g class={`f${i + 1}`}>
+      <path class="far-ribs" d={f.cells.map((c) => rays(S, 12, 0.42, c)).join('')} />
+      <path class="far-ring" d={beadPath(f.cells.map((c) => [c.x, c.y] as const), S)} />
+      <use href={`#${id}-e${i}`} class="far-frame" />
+      <use href={`#${id}-e${i}`} class="far-shine" />
+      <path class="far-joint" d={beadPath(joints(f.frame), S)} />
+    </g>
+  ))}
+
+  <g class="panels">
+    {panels.map((c) => <path d={hexPath(c, S, 0.97)} />)}
+  </g>
+
+  <g clip-path={`url(#${id}-open)`}>
+    {photo && <image href={portrait.src} x="-302" y="-309" width="609" height="585" preserveAspectRatio="xMidYMin slice" />}
+    {photo && <rect x="-262" y="-252" width="524" height="504" fill={`url(#${id}-dim)`} />}
+    <slot />
+  </g>
+
+  <g class="windows">
+    {slots.map((c, i) => (
+      <Window id={id} at={c} turn={i + 1} state={states[i] ?? 'idle'} text={states[i] ? text(i + 1, states[i]) : ''} />
+    ))}
+  </g>
+
+  <use href={`#${id}-o`} class="mould" />
+  <use href={`#${id}-o`} class="mould-edge" />
+  {spindles(near, S).map((t) => <use href={`#${id}-s`} transform={t} />)}
+  {joints(near).map((p) => <use href={`#${id}-p`} x={(p[0] * S).toFixed(1)} y={(p[1] * S).toFixed(1)} />)}
+</svg>

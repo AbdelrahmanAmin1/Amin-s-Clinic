@@ -1,0 +1,39 @@
+---
+/** A single large window: the turn a patient is about to take. */
+import '../styles/screen.css';
+import Joinery from './Joinery.astro';
+import Window from './Window.astro';
+import { beadPath, edgePath, edges, field, joints, rays, spindles } from '../lib/lattice';
+
+interface Props {
+  id: string;
+  text: string;
+  open: boolean;
+}
+const { id, text, open } = Astro.props;
+const S = 100;
+const cells = field(1);
+const all = edges(cells);
+const near = all.filter((e) => e.cells.some((c) => c.ring === 0));
+const around = cells.filter((c) => c.ring === 1);
+const frame = all.filter((e) => e.cells.every((c) => c.ring === 1) || e.cells.length === 1);
+---
+
+<svg class="screen one" viewBox="-142 -142 284 284" aria-hidden="true">
+  <Joinery id={id} />
+  <defs>
+    <radialGradient id={`${id}-fade`} cx="0" cy="0" r="262" gradientUnits="userSpaceOnUse">
+      <stop offset=".45" stop-color="#fff" /><stop offset="1" stop-color="#000" />
+    </radialGradient>
+    <mask id={`${id}-m`} maskUnits="userSpaceOnUse" x="-270" y="-270" width="540" height="540"><circle r="262" fill={`url(#${id}-fade)`} /></mask>
+  </defs>
+  <g class="f1" mask={`url(#${id}-m)`}>
+    <path class="far-ribs" d={around.map((c) => rays(S, 12, 0.42, c)).join('')} />
+    <path class="far-ring" d={beadPath(around.map((c) => [c.x, c.y] as const), S)} />
+    <path class="far-frame" d={edgePath(frame, S)} />
+    <path class="far-joint" d={beadPath(joints(frame), S)} />
+  </g>
+  <Window id={id} state={open ? 'next' : 'taken'} text={text} />
+  {spindles(near, S).map((t) => <use href={`#${id}-s`} transform={t} />)}
+  {joints(near).map((p) => <use href={`#${id}-p`} x={(p[0] * S).toFixed(1)} y={(p[1] * S).toFixed(1)} />)}
+</svg>

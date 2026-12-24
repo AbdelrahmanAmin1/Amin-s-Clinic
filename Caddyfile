@@ -1,0 +1,41 @@
+{
+	# The privacy page says visitors' addresses are not written down. There is no
+	# access log, and these two rules keep them out of error messages.
+	log {
+		format filter {
+			request delete
+			error regexp "->\S+" "->visitor"
+		}
+	}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		-Server
+	}
+	request_body {
+		max_size 64KB
+	}
+	reverse_proxy site:8080 {
+		# Waits out a restart, so an update doesn't show patients an error.
+		lb_try_duration 15s
+	}
+	# If the site is really down, the clinic's number still has to be here.
+	handle_errors 5xx {
+		header Content-Type "text/html; charset=utf-8"
+		respond <<HTML
+			<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+			<title>د. أمين عبد الباقي</title><body style="font:22px/1.7 sans-serif;margin:12vh 8vw;background:#240909;color:#edf2ef">
+			<p>الموقع متوقف مؤقتًا. للحجز اتصل بالعيادة:</p>
+			<p lang="en" dir="ltr">The site is down for a moment. To book, please call the clinic:</p>
+			<p dir="ltr"><a style="color:#e6c229" href="tel:0227788541">02 2778 8541</a></p></body></html>
+			HTML {err.status_code}
+	}
+}
+
+www.{$DOMAIN} {
+	redir https://{$DOMAIN}{uri} permanent
+}

@@ -1,0 +1,53 @@
+---
+import Footer from './Footer.astro';
+import Header from './Header.astro';
+import Page from './Page.astro';
+import { PHONE, PHONE_SHOWN } from '../content/clinic';
+import { pages } from '../content/pages';
+import { privacy } from '../content/privacy';
+import { digits, type Lang } from '../lib/cairo';
+import { KEEP_DAYS } from '../server/db';
+import { BACKUP_DAYS } from '../server/live';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = privacy(lang, KEEP_DAYS, BACKUP_DAYS);
+const paths = { ar: '/privacy', en: '/en/privacy' };
+const otherPath = paths[pages[lang].other.lang];
+---
+
+<Page lang={lang} title={t.title} description={t.description} paths={paths}>
+  <a class="skip" href="#main">{pages[lang].skip}</a>
+  <Header lang={lang} otherPath={otherPath} sections={false} />
+  <main id="main">
+    <div class="top"><div class="wrap"><h1 class="head">{t.heading}</h1><p>{t.intro}</p></div></div>
+    <div class="body on-light">
+      <div class="wrap">
+        {t.sections.map((s) => <section><h2>{s.heading}</h2><div>{s.text.map((p) => <p>{p}</p>)}</div></section>)}
+        <section>
+          <h2>{lang === 'ar' ? 'طلباتك' : 'Your requests'}</h2>
+          <div>
+            <p>{t.ask} <a class="link" href={`tel:${PHONE}`}><bdi dir="ltr">{digits(PHONE_SHOWN, lang)}</bdi></a>.</p>
+          </div>
+        </section>
+        <p class="updated">{t.updated}</p>
+      </div>
+    </div>
+  </main>
+  <Footer lang={lang} otherPath={otherPath} />
+</Page>
+
+<style>
+  .top { padding-block: 150px 56px; background: var(--night); color: var(--glass); }
+  .top p { max-width: 36em; margin-block-start: 14px; color: var(--eosin); font-size: 1.15rem; }
+  .body { padding-block: 56px 88px; background: var(--glass); color: var(--ink); }
+  section { display: grid; grid-template-columns: minmax(0, 240px) minmax(0, 40em); gap: 10px 48px; padding-block: 24px; }
+  h2 { color: var(--liver); font-size: 23px; line-height: 1.4; }
+  section p + p { margin-block-start: 12px; }
+  .updated { margin-block-start: 26px; color: #5c4440; font-size: 16px; }
+  @media (max-width: 860px) {
+    .top { padding-block: 112px 40px; }
+    .body { padding-block: 32px 64px; }
+    section { grid-template-columns: minmax(0, 1fr); padding-block: 18px; }
+  }
+</style>

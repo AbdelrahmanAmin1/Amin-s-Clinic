@@ -1,0 +1,204 @@
+---
+/**
+ * The screen turns into liver tissue, in the colours of the stain pathologists
+ * use: cells red, scar blue. Choosing a stage lets the scar spread.
+ */
+import '../styles/screen.css';
+import Joinery from './Joinery.astro';
+import { STAGES, liver } from '../content/liver';
+import type { Lang } from '../lib/cairo';
+import { SQ3, cell, edges, hexPath, joints, outline, spindles } from '../lib/lattice';
+import { growTissue, plates, rows } from '../lib/tissue';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = liver[lang];
+const S = 100;
+
+// Drawn with the text on the left; the page flips it for Arabic.
+const tissue = growTissue(rows({ [-2]: 0, [-1]: -0.5, 0: -1, 1: -0.5, 2: 0 }, 5), S);
+// The last of the wooden windows. The one in the middle already holds tissue.
+const framed = [cell(0, -2), cell(-1, -1), cell(-1, 0), cell(-2, 1), cell(-2, 2)];
+const wood = edges(framed);
+const place = (p: { x: number; y: number }) => ({ x: (p.x * S).toFixed(1), y: (p.y * S).toFixed(1) });
+---
+
+<section class="inside later" id="liver" aria-labelledby="liver-title">
+  <svg class="tissue" viewBox="-368 -330 900 660" preserveAspectRatio="xMinYMid slice" aria-hidden="true">
+    <Joinery id="lt" />
+    <defs>
+      <path id="lt-hex" d={hexPath({ x: 0, y: 0 }, S, 0.985)} />
+      <path id="lt-rows" d={plates(S)} />
+      <g id="lt-unit">
+        <use href="#lt-hex" class="gaps" />
+        <use href="#lt-rows" class="cells" />
+        <use href="#lt-rows" class="nuclei" />
+      </g>
+      <circle id="lt-vein" r="13" class="vein" />
+      <!-- The field is one tile, repeated. Drawing every cell of every unit would stall a phone. -->
+      <pattern id="lt-field" width={SQ3 * S} height={3 * S} patternUnits="userSpaceOnUse">
+        <rect width={SQ3 * S} height={3 * S} class="seams" />
+        {[[0, 0], [SQ3 * S, 0], [(SQ3 * S) / 2, 1.5 * S], [0, 3 * S], [SQ3 * S, 3 * S]].map(([x, y]) => <use href="#lt-unit" x={x} y={y} />)}
+      </pattern>
+      <g id="lt-triad">
+        <circle r="11" class="bed" />
+        <circle cx="-3.6" cy="2.6" r="5.6" class="t-vein" />
+        <circle cx="5.2" cy="4.2" r="3" class="t-artery" />
+        <circle cx="2.8" cy="-5" r="3.2" class="t-duct" />
+      </g>
+      {[12, 74, 131].map((turn, i) => (
+        <pattern id={`lt-mass${i}`} width="11.4" height="17" patternUnits="userSpaceOnUse" patternTransform={`rotate(${turn})`}>
+          <path class="cells" d="M2.2 4.2h3.2M-3.5 12.7h3.2M7.9 12.7h3.2M13.6 4.2h3.2" />
+          <path class="nuclei solid" d="M3.8 4.2h0M9.5 12.7h0" />
+        </pattern>
+      ))}
+    </defs>
+
+    <g class="even">
+      <path fill="url(#lt-field)" d={outline(tissue.units, S)} />
+      <path class="scar s1" d={tissue.stars} />
+      <g class="s3"><path class="scar-band wide" d={tissue.many} /><path class="fibre" d={tissue.many} /></g>
+      <g class="s2"><path class="scar-band" d={tissue.few} /><path class="fibre" d={tissue.few} /></g>
+      {tissue.units.map((c) => <use href="#lt-vein" {...place(c)} />)}
+      {tissue.corners.map((p, i) => <use href="#lt-triad" transform={`translate(${(p[0] * S).toFixed(1)} ${(p[1] * S).toFixed(1)}) rotate(${(i * 97) % 360})`} />)}
+    </g>
+
+    <g class="broken">
+      <path class="ground" d={tissue.islands.map((n) => n.d).join('')} />
+      <path class="wrap-1" d={tissue.islands.map((n) => n.d).join('')} />
+      <path class="wrap-2" d={tissue.islands.map((n) => n.d).join('')} />
+      <path class="island" d={tissue.islands.map((n) => n.d).join('')} />
+      {[0, 1, 2].map((k) => <path fill={`url(#lt-mass${k})`} d={tissue.islands.filter((n) => n.turn === k).map((n) => n.d).join('')} />)}
+    </g>
+
+    <g class="frames">
+      {spindles(wood, S).map((d) => <use href="#lt-s" transform={d} />)}
+      {joints(wood).map((p) => <use href="#lt-p" x={(p[0] * S).toFixed(1)} y={(p[1] * S).toFixed(1)} />)}
+    </g>
+  </svg>
+
+  <div class="wrap">
+    <div class="words">
+      <h2 class="head" id="liver-title">{t.heading}</h2>
+      <p class="lead">{t.lead}</p>
+      <fieldset>
+        <legend class="sr">{t.legend}</legend>
+        <div class="stages">
+          {STAGES.map((stage, i) => (
+            <label>
+              <input class={`sr stage-${i}`} type="radio" name="stage" value={stage} checked={i === 0} />
+              <span class="pane"><span dir="ltr">{stage}</span></span>
+              <span class="sr">{t.stages[i]!.name}</span>
+            </label>
+          ))}
+        </div>
+        <div class="says" aria-live="polite">
+          {t.stages.map((s, i) => <p class={`say-${i}`}><strong>{s.name}</strong> {s.text}</p>)}
+        </div>
+      </fieldset>
+      <p class="note">{t.note}</p>
+      <p><a class="link" href="#research">{t.papers}</a></p>
+    </div>
+  </div>
+</section>
+
+<style>
+  .inside { --words: clamp(380px, 35vw, 500px); position: relative; overflow: clip; background: var(--night); color: var(--glass); }
+  .wrap { position: relative; z-index: 1; display: grid; align-items: center; min-height: min(100svh, 860px); padding-block: 88px; }
+  .words { width: var(--words); }
+  .lead { margin-block-start: 16px; color: var(--eosin); font-size: 1.08rem; }
+  .note { margin-block: 22px 12px; color: var(--eosin); font-size: 15px; line-height: 1.7; }
+
+  /* Starts where the words end, and runs off the far side of the page. */
+  .tissue {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    width: calc(100% - max(var(--gutter), (100% - var(--wide)) / 2) - var(--words));
+    max-width: none;
+    height: 100%;
+    overflow: visible;
+  }
+  .inside:dir(rtl) .tissue { transform: scaleX(-1); }
+
+  /* ---- Tissue ---- */
+  .seams { fill: #d58f7f; }
+  .gaps { fill: #f4cfc4; }
+  .cells { fill: none; stroke: #cb6350; stroke-width: 7; stroke-linecap: round; stroke-dasharray: 3.2 8.2; }
+  .nuclei { fill: none; stroke: #6a1a14; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 0 11.4; stroke-dashoffset: -1.6; }
+  pattern .cells, .nuclei.solid { stroke-dasharray: none; }
+  .vein { fill: #fbeee9; stroke: #a8402f; stroke-width: 2.4; }
+  .bed { fill: #9cc0d0; }
+  .t-vein { fill: #e8f1f5; stroke: var(--vein); stroke-width: 2.4; }
+  .t-artery { fill: var(--artery); stroke: #5e150b; stroke-width: 1.4; }
+  .t-duct { fill: var(--bile); stroke: #6f5607; stroke-width: 1.4; }
+
+  .scar { fill: #2a6a8c; }
+  .scar-band { fill: none; stroke: #2a6a8c; stroke-width: 11; stroke-linecap: round; }
+  .scar-band.wide { stroke-width: 17; }
+  .fibre { fill: none; stroke: #8fbfd4; stroke-width: 1.8; stroke-linecap: round; }
+
+  .ground { fill: #2a6a8c; stroke: #2a6a8c; stroke-width: 42; stroke-linejoin: round; }
+  .wrap-1 { fill: none; stroke: #8fbfd4; stroke-width: 9; }
+  .wrap-2 { fill: none; stroke: #2a6a8c; stroke-width: 6; }
+  .island { fill: #f4cfc4; }
+
+  .s1, .s2, .s3, .broken { opacity: 0; }
+  .even, .s1, .s2, .s3, .broken { transition: opacity 0.45s; }
+  .inside:has(.stage-1:checked) .s1,
+  .inside:has(.stage-2:checked) :is(.s1, .s2),
+  .inside:has(.stage-3:checked) :is(.s1, .s2, .s3),
+  .inside:has(.stage-4:checked) .broken { opacity: 1; }
+  .inside:has(.stage-4:checked) .even { opacity: 0; }
+
+  /* ---- Stages: the chosen one is the lit window ---- */
+  fieldset { min-width: 0; margin-block-start: 30px; padding: 0; border: 0; }
+  .stages { display: flex; gap: 10px; }
+  .stages label { flex: 0 1 78px; cursor: pointer; }
+  .pane {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 0.866;
+    background: #6b2a20;
+    clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+    font-weight: 740;
+    font-size: 19px;
+    position: relative;
+    isolation: isolate;
+  }
+  .pane::before {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    z-index: -1;
+    background: #35100d;
+    clip-path: inherit;
+    transition: background-color 0.2s;
+  }
+  label:hover .pane::before { background: var(--liver); }
+  input:checked + .pane { background: var(--bile); color: var(--ink); }
+  input:checked + .pane::before { background: var(--bile); }
+  input:focus-visible + .pane { background: #fff; }
+  .says { margin-block-start: 18px; min-height: 5.4em; }
+  .says p { display: none; font-size: 1.06rem; }
+  .says strong { display: block; font-size: 24px; line-height: 1.4; }
+  .inside:has(.stage-0:checked) .say-0,
+  .inside:has(.stage-1:checked) .say-1,
+  .inside:has(.stage-2:checked) .say-2,
+  .inside:has(.stage-3:checked) .say-3,
+  .inside:has(.stage-4:checked) .say-4 { display: block; }
+
+  @media (max-width: 1100px) {
+    .tissue { position: relative; display: block; width: 100%; height: 440px; overflow: hidden; }
+    .wrap { min-height: 0; padding-block: 44px 80px; }
+    .words { width: auto; max-width: 620px; }
+  }
+  @media (max-width: 560px) {
+    /* The last row of units hangs below the frame. */
+    .tissue { height: 400px; overflow: visible; }
+    .wrap { padding-block: 58px 72px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .even, .s1, .s2, .s3, .broken { transition: none; }
+  }
+</style>

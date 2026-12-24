@@ -1,0 +1,43 @@
+---
+/** Every window shut. */
+import Header from '../components/Header.astro';
+import Page from '../components/Page.astro';
+import Screen from '../components/Screen.astro';
+import { pages } from '../content/pages';
+import { visit } from '../content/visit';
+import { digits, type Lang } from '../lib/cairo';
+
+const lang: Lang = /^\/en(\/|$)/.test(Astro.url.pathname) ? 'en' : 'ar';
+const t = visit[lang].lost;
+---
+
+<Page lang={lang} title={t.title} hidden>
+  <Header lang={lang} otherPath={pages[lang].other.home} sections={false} />
+  <main id="main">
+    <div class="wrap grid">
+      <div class="words">
+        <h1 class="head">{t.title}</h1>
+        <p>{t.more}</p>
+        <a class="btn" href={pages[lang].home}>{t.home}</a>
+      </div>
+      <Screen id="lost" states={Array(12).fill('taken')} text={() => ''} label={digits(404, lang)}>
+        <circle r="262" class="well" /><text y="10">{digits(404, lang)}</text>
+      </Screen>
+    </div>
+  </main>
+</Page>
+
+<style>
+  main { overflow: clip; background: var(--night); color: var(--glass); }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 40px; min-height: 100svh; padding-block: 104px 56px; }
+  .words { position: relative; z-index: 1; }
+  .words::before { content: ''; position: absolute; inset: -40% -12%; z-index: -1; background: radial-gradient(closest-side, var(--night) 50%, transparent); }
+  .words p { margin-block: 12px 28px; color: var(--eosin); font-size: 1.15rem; }
+  main :global(.screen) { width: 100%; height: min(70vh, 600px); }
+  .well { fill: #35100d; }
+  text { fill: #8f4838; font: 780 190px/1 var(--text); text-anchor: middle; dominant-baseline: central; }
+  @media (max-width: 860px) {
+    .grid { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+    main :global(.screen) { height: auto; }
+  }
+</style>

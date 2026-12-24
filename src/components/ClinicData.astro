@@ -1,0 +1,45 @@
+---
+/** The clinic's facts in the form search engines read. */
+import { ADDRESS, MAP_LINK, ORCID } from '../content/clinic';
+import { pages } from '../content/pages';
+import { visit } from '../content/visit';
+import type { Lang } from '../lib/cairo';
+import { publicUrl } from '../server/http';
+import type { WeekRow } from '../server/schedule';
+
+interface Props { lang: Lang; week: WeekRow[] }
+const { lang, week } = Astro.props;
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const home = publicUrl('/', Astro.url);
+
+const facts = {
+  '@context': 'https://schema.org',
+  '@type': 'Physician',
+  '@id': `${home}#clinic`,
+  name: pages[lang].name,
+  alternateName: visit[lang].clinic,
+  description: pages[lang].role,
+  url: publicUrl(pages[lang].home, Astro.url),
+  image: publicUrl('/share.jpg', Astro.url),
+  telephone: '+20227788541',
+  medicalSpecialty: ['https://schema.org/Gastroenterologic', 'https://schema.org/Infectious'],
+  address: {
+    '@type': 'PostalAddress',
+    streetAddress: ADDRESS[lang],
+    addressLocality: lang === 'ar' ? 'القاهرة' : 'Cairo',
+    addressCountry: 'EG',
+  },
+  hasMap: MAP_LINK,
+  openingHoursSpecification: week.filter((d) => d.open).map((d) => ({
+    '@type': 'OpeningHoursSpecification',
+    dayOfWeek: `https://schema.org/${DAYS[d.weekday]}`,
+    opens: d.opens,
+    closes: d.closes,
+  })),
+  sameAs: [ORCID],
+};
+// "<" can't end the script early once it's written this way.
+const safe = JSON.stringify(facts).replace(/</g, '\\u003c');
+---
+
+<script is:inline type="application/ld+json" set:html={safe} />

@@ -1,0 +1,81 @@
+---
+import { PHONE } from '../content/clinic';
+import { pages } from '../content/pages';
+import { ui } from '../content/ui';
+import type { Lang } from '../lib/cairo';
+
+interface Props {
+  lang: Lang;
+  /** This page in the other language. */
+  otherPath: string;
+  /** Section links only make sense on the home page. */
+  sections?: boolean;
+}
+const { lang, otherPath, sections = true } = Astro.props;
+const t = pages[lang];
+const u = ui[lang];
+const base = sections ? '' : t.home;
+---
+
+<header class="bar">
+  <div class="wrap row">
+    <a class="mark" href={t.home} lang="ar" aria-label={t.name}>أمين عبد الباقي</a>
+    <nav aria-label={t.menu}>
+      {Object.entries(t.nav).map(([id, label]) => <a href={`${base}#${id}`}>{label}</a>)}
+    </nav>
+    <div class="side">
+      <a class="lang" href={otherPath} lang={t.other.lang} hreflang={t.other.lang}>{t.other.label}</a>
+      <a class="call" href={`tel:${PHONE}`}>{u.callShort}</a>
+    </div>
+  </div>
+</header>
+
+<style>
+  .bar {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 5;
+    color: var(--glass);
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 20px clamp(20px, 3vw, 44px);
+    min-height: 88px;
+  }
+  .mark {
+    font: 400 34px/1 var(--kufic);
+    font-variant-ligatures: normal;
+    word-spacing: 0.1em;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  nav {
+    display: flex;
+    gap: clamp(16px, 2.4vw, 34px);
+    margin-inline-start: auto;
+  }
+  nav a, .side a {
+    padding-block: 10px;
+    font-size: 16px;
+    font-weight: 550;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  nav a:hover, .lang:hover { text-decoration: underline; text-underline-offset: 0.4em; }
+  .side { display: flex; align-items: center; gap: clamp(16px, 2vw, 28px); }
+  .call {
+    padding-inline: 22px;
+    background: var(--liver);
+    clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0 50%);
+  }
+  .call:hover { background: #6a221c; }
+
+  @media (max-width: 860px) {
+    nav { display: none; }
+    .side { margin-inline-start: auto; }
+    .call { display: none; }
+    .row { min-height: 72px; }
+    .mark { font-size: 30px; }
+  }
+</style>

@@ -1,0 +1,40 @@
+---
+/** On phones: Book and Call within thumb's reach, out of the way while booking. */
+import { PHONE } from '../content/clinic';
+import { ui } from '../content/ui';
+import type { Lang } from '../lib/cairo';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const u = ui[lang];
+---
+
+<nav class="callbar" id="callbar" aria-label={u.quick}>
+  <a class="btn" href="#book">{u.book}</a>
+  <a class="btn dark" href={`tel:${PHONE}`}>{u.callShort}</a>
+</nav>
+
+<script>
+  import '../scripts/callbar';
+</script>
+
+<style>
+  .callbar { display: none; }
+  @media (max-width: 860px) {
+    .callbar {
+      position: fixed;
+      inset: auto 0 0;
+      z-index: 20;
+      display: grid;
+      grid-template-columns: 1.7fr 1fr;
+      gap: 8px;
+      padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+      background: linear-gradient(transparent, rgb(36 9 9 / 0.94) 34%);
+      transition: transform 0.3s, visibility 0.3s;
+    }
+    .callbar :global(.btn) { min-height: 54px; }
+    .callbar :global(.dark) { background: var(--glass); }
+    .callbar.away { transform: translateY(110%); visibility: hidden; }
+  }
+  @media (prefers-reduced-motion: reduce) { .callbar { transition: none; } }
+</style>

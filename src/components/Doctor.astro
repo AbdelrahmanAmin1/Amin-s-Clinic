@@ -1,0 +1,88 @@
+---
+/** Who the doctor is: the photo in an opening of the screen, his roles, and his career to scale. */
+import '../styles/screen.css';
+import podium from '../assets/doctor-podium.webp';
+import Career from './Career.astro';
+import Joinery from './Joinery.astro';
+import { doctor } from '../content/doctor';
+import type { Lang } from '../lib/cairo';
+import { OPENING, SQ3, cell, edges, joints, outline, spindles } from '../lib/lattice';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = doctor[lang];
+const S = 100;
+
+// The same opening as on the first screen, with the lattice running off the side of the page.
+const away = lang === 'ar' ? -1 : 1;
+const opening = outline(OPENING, S);
+const rim = edges(OPENING).filter((e) => e.cells.length === 1);
+const beside = edges([cell(2, -1), cell(2, 0), cell(1, 1), cell(3, -1), cell(3, 0), cell(2, 1), cell(3, -2)].map((c) => cell(...(away > 0 ? [c.q, c.r] : [-c.q - c.r, c.r]) as [number, number])))
+  .filter((e) => !rim.some((r) => Math.hypot(r.a[0] + r.b[0] - e.a[0] - e.b[0], r.a[1] + r.b[1] - e.a[1] - e.b[1]) < 1e-6));
+const half = { w: 1.5 * SQ3 * S + 14, h: 2.5 * S + 14 };
+---
+
+<section class="doctor on-light later" id="doctor" aria-labelledby="doctor-title">
+  <div class="wrap">
+    <div class="who">
+      <div class="words">
+        <h2 class="head" id="doctor-title">{t.heading[0]} <span class="year">{t.heading[1]}</span></h2>
+        {t.bio.map((p) => <p class="bio">{p}</p>)}
+        <h3>{t.also}</h3>
+        <ul>{t.roles.map((r) => <li>{r}</li>)}</ul>
+      </div>
+      <svg class="window" viewBox={`${-half.w} ${-half.h} ${2 * half.w} ${2 * half.h}`} role="img" aria-label={t.photo}>
+        <Joinery id="dw" />
+        <defs>
+          <clipPath id="dw-open"><path d={opening} /></clipPath>
+          <linearGradient id="dw-far" x1={away * 300} x2={away * 620} gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#fff" /><stop offset="1" stop-color="#000" />
+          </linearGradient>
+          <mask id="dw-fade" x="-800" y="-600" width="1600" height="1200" maskUnits="userSpaceOnUse"><rect x="-800" y="-600" width="1600" height="1200" fill="url(#dw-far)" /></mask>
+        </defs>
+        <g mask="url(#dw-fade)">
+          {spindles(beside, S).map((d) => <use href="#dw-s" transform={d} />)}
+          {joints(beside).map((p) => <use href="#dw-p" x={(p[0] * S).toFixed(1)} y={(p[1] * S).toFixed(1)} />)}
+        </g>
+        <image href={podium.src} x="-261" y="-252" width="522" height="504" clip-path="url(#dw-open)" preserveAspectRatio="xMidYMid slice" />
+        {spindles(rim, S).map((d) => <use href="#dw-s" transform={d} />)}
+        {joints(rim).map((p) => <use href="#dw-p" x={(p[0] * S).toFixed(1)} y={(p[1] * S).toFixed(1)} />)}
+      </svg>
+    </div>
+    <Career lang={lang} />
+  </div>
+</section>
+
+<style>
+  .doctor { overflow: clip; padding-block: clamp(64px, 9vw, 120px) calc(clamp(64px, 9vw, 120px) - 40px); background: var(--glass); color: var(--ink); }
+  .head { color: var(--liver); }
+  /* The Kufic face has no clear numerals, so the year is in the text face. */
+  .year:lang(ar) { font: 740 0.74em/1 var(--text); }
+  .who {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 480px);
+    gap: clamp(28px, 5vw, 84px);
+    align-items: center;
+    margin-block-end: clamp(44px, 6vw, 84px);
+  }
+  .bio { max-width: 33em; margin-block-start: 16px; font-size: 1.1rem; }
+  h3 { margin-block: 30px 10px; font-size: 19px; }
+  ul { display: grid; gap: 9px; max-width: 34em; }
+  ul li { position: relative; padding-inline-start: 26px; line-height: 1.55; }
+  ul li::before {
+    content: '';
+    position: absolute;
+    inset-block-start: 0.4em;
+    inset-inline-start: 0;
+    width: 12px;
+    height: 14px;
+    background: #96503f;
+    clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  }
+  .window { display: block; width: 100%; height: auto; overflow: visible; }
+
+  @media (max-width: 860px) {
+    .who { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+    .window { order: -1; width: min(100%, 420px); margin-inline: auto; }
+  }
+</style>

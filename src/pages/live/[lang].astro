@@ -1,0 +1,13 @@
+---
+/** Just the parts of the home page that change, for keeping an open page up to date. */
+import Evenings from '../../components/Evenings.astro';
+import Opening from '../../components/Opening.astro';
+import { homeData } from '../../server/home';
+
+export const partial = true;
+
+const lang = Astro.params.lang === 'en' ? 'en' : 'ar';
+const live = homeData();
+---
+<Opening lang={lang} {...live} />
+<Evenings lang={lang} evenings={live.evenings} chosen={null} />

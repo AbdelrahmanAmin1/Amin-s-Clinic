@@ -1,0 +1,191 @@
+---
+/** A patient's ticket: the number, when to come, and the queue moving towards it. */
+import Header from './Header.astro';
+import Page from './Page.astro';
+import Screen from './Screen.astro';
+import { ADDRESS, MAP_LINK, PHONE, PHONE_SHOWN } from '../content/clinic';
+import { pages } from '../content/pages';
+import { ui } from '../content/ui';
+import { digits, sayDay, sayHours, type Lang } from '../lib/cairo';
+import { peopleAhead } from '../lib/counts';
+import type { WindowState } from '../lib/evening';
+import { publicUrl } from '../server/http';
+import { clinicDb } from '../server/live';
+import { findByCode, viewTicket } from '../server/queue';
+
+interface Props { lang: Lang; code: string }
+const { lang, code } = Astro.props;
+const t = pages[lang];
+const u = ui[lang];
+const k = u.ticket;
+const at = (l: Lang) => `${l === 'en' ? '/en' : ''}/t/${code}`;
+
+const db = clinicDb();
+const booking = findByCode(db, code);
+const v = booking && viewTicket(db, booking);
+if (!v) Astro.response.status = 404;
+
+/** Still to come, or being seen now. */
+const active = !!v && !v.closed && !v.past && (v.status === 'waiting' || v.status === 'in');
+const canCancel = !!v && !v.past && v.status === 'waiting';
+const state = !v ? null
+  : v.status === 'cancelled' ? k.cancelled
+  : v.status === 'done' ? k.done
+  : v.past ? k.past
+  : v.closed ? k.closed
+  : v.status === 'absent' ? k.absent
+  : v.status === 'in' ? k.now
+  : null;
+
+// The light moves from window to window until it reaches this patient's own.
+const windows: WindowState[] = !v ? [] : Array.from({ length: v.windows }, (_, i) =>
+  !active ? 'taken' : i + 1 === v.turn ? 'mine' : i + 1 === v.now ? 'next' : 'taken');
+
+const n = v ? digits(v.turn, lang) : '';
+const share = v && `${u.turnWith(v.turn, t.name)}\n${sayDay(v.day, lang)}، ${sayHours(v.opens, v.closes, lang)}\n${ADDRESS[lang]}\n${publicUrl(at(lang), Astro.url)}`;
+---
+
+<Page lang={lang} title={v ? u.turnWith(v.turn, t.name) : k.missing} hidden>
+  <Header lang={lang} otherPath={at(t.other.lang)} sections={false} />
+  <main class="page" id="main">
+    {v ? (
+      <div class="wrap grid" id="ticket" data-path={at(lang)} data-code={code} data-day={v.day} data-text={`${u.turn(v.turn)}، ${sayDay(v.day, lang)}`} data-active={active ? '' : undefined}>
+        <div class="art">
+          <Screen id="tk" states={windows} text={(i, s) => (s === 'taken' ? '' : digits(i, lang))} label={u.turn(v.turn)}>
+            <circle r="262" class="well" />
+            <text class:list={['big', !active && 'off']} y="14">{n}</text>
+          </Screen>
+        </div>
+
+        <div class="words">
+          <p class="yours">{k.yours}</p>
+          <h1><span class="sr">{u.turn(v.turn)}، </span>{sayDay(v.day, lang)}</h1>
+          <p class="hours">{sayHours(v.opens, v.closes, lang)}</p>
+
+          <div class="now" role="status">
+            {state ? <p class="state">{state}</p> : (
+              <Fragment>
+                {v.around && <p class="state">{u.around(v.around)}</p>}
+                {v.today && v.now !== null && <p>{k.inside(v.now)}</p>}
+                {v.today && v.ahead !== null && <p class="ahead">{peopleAhead(v.ahead, lang)}</p>}
+                {v.today && v.now === null && v.ahead === null && <p>{k.waiting}</p>}
+                {v.around && <p class="small">{u.aroundNote}</p>}
+              </Fragment>
+            )}
+          </div>
+
+          {active && <p class="keep">{k.keep}</p>}
+
+          <div class="acts">
+            {active && <a class="btn" href={`/api/tickets/${code}.ics`}>{k.calendar}</a>}
+            {active && <a class="link" href={`https://wa.me/?text=${encodeURIComponent(share!)}`} target="_blank" rel="noopener">{k.share}</a>}
+            {!active && <a class="btn" href={`${t.home}#book`}>{k.again}</a>}
+            {(v.closed || v.status === 'absent') && <a class="link" href={`tel:${PHONE}`}>{u.call}</a>}
+          </div>
+
+          {active && (
+            <dl>
+              <dt>{k.where}</dt>
+              <dd>{ADDRESS[lang]}<br /><a class="link" href={MAP_LINK} target="_blank" rel="noopener">{k.map}</a></dd>
+              <dt>{u.call}</dt>
+              <dd><a class="link" href={`tel:${PHONE}`}><bdi dir="ltr">{digits(PHONE_SHOWN, lang)}</bdi></a></dd>
+            </dl>
+          )}
+
+          {canCancel && (
+            <details class="cancel">
+              <summary>{k.cancel}</summary>
+              <p>{k.ask}</p>
+              <div class="acts">
+                <button class="btn" type="button" data-cancel>{k.yes}</button>
+                <button class="link plain" type="button" data-keep>{k.no}</button>
+              </div>
+              <p class="err" role="alert" data-late={k.late} data-network={u.errors.network}></p>
+            </details>
+          )}
+        </div>
+      </div>
+    ) : (
+      <div class="wrap none">
+        <h1>{k.missing}</h1>
+        <p>{k.missingMore}</p>
+        <div class="acts">
+          <a class="btn" href={`tel:${PHONE}`}>{u.call} <bdi dir="ltr">{digits(PHONE_SHOWN, lang)}</bdi></a>
+          <a class="link" href={`${t.home}#book`}>{k.again}</a>
+        </div>
+      </div>
+    )}
+  </main>
+</Page>
+
+<script>
+  import '../scripts/ticket';
+</script>
+
+<style>
+  .page { min-height: 100svh; overflow: clip; background: var(--night); color: var(--glass); }
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(24px, 5vw, 80px);
+    min-height: 100svh;
+    padding-block: 104px 64px;
+  }
+  .words { position: relative; z-index: 2; order: -1; }
+  .words::before {
+    content: '';
+    position: absolute;
+    inset: -12% -16%;
+    z-index: -1;
+    background: radial-gradient(closest-side, var(--night) 60%, transparent);
+  }
+  .art :global(.screen) { width: 100%; height: min(72vh, 640px); }
+  .art :global(.well) { fill: #35100d; }
+  .art :global(.big) {
+    fill: var(--glass);
+    font: 780 300px/1 var(--text);
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+  .art :global(.off) { fill: #8f4838; }
+  /* The patient's own window stands out by its frame, not only its light. */
+  .art :global(.is-mine) { stroke: var(--glass); stroke-width: 0; }
+  .art :global(.is-mine .hub) { stroke: var(--artery); stroke-width: 10; }
+
+  .yours { color: var(--eosin); font-size: 1.12rem; }
+  h1 { font-size: clamp(32px, 4vw, 54px); font-weight: 760; line-height: 1.25; letter-spacing: -0.01em; }
+  .hours { font-size: 1.2rem; }
+  .now { margin-block-start: 24px; }
+  .state { font-size: clamp(22px, 2vw, 27px); font-weight: 700; line-height: 1.45; color: var(--bile); }
+  .ahead { font-weight: 700; }
+  .small { color: var(--eosin); font-size: 15px; }
+  .keep { max-width: 28em; margin-block-start: 20px; padding-inline-start: 16px; border-inline-start: 4px solid var(--bile); }
+  .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; margin-block-start: 28px; }
+  dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 22px; margin-block-start: 34px; }
+  dt { color: var(--eosin); }
+  dd { margin: 0; }
+
+  .cancel { margin-block-start: 30px; max-width: 30em; }
+  summary { width: fit-content; cursor: pointer; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.32em; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  .cancel[open] { padding: 18px 22px 22px; background: var(--liver); }
+  .cancel[open] summary { text-decoration: none; font-weight: 700; }
+  .cancel p { margin-block-start: 6px; }
+  .cancel .acts { margin-block-start: 18px; }
+  .plain { padding: 8px 0; border: 0; background: none; }
+  .err { color: #ffc2b1; font-weight: 600; }
+  .err:empty { display: none; }
+
+  .none { display: grid; align-content: center; min-height: 100svh; }
+  .none p { margin-block-start: 12px; }
+
+  @media (max-width: 860px) {
+    .grid { grid-template-columns: minmax(0, 1fr); gap: 12px; min-height: 0; padding-block: 78px 56px; }
+    .words { order: 0; }
+    .words::before { inset: 0 -20%; background: linear-gradient(transparent, var(--night) 10%); }
+    .art { margin-inline: calc(-1 * var(--gutter) + 10px); }
+    .art :global(.screen) { height: auto; }
+    .acts .btn { width: 100%; }
+  }
+</style>

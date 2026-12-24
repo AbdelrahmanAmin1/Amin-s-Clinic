@@ -1,0 +1,44 @@
+---
+/** One evening as a small screen, with the date where the portrait hangs. */
+import { OPENING, SQ3, edgePath, edges, field, hexPath, joints, beadPath, outline, ringsFor, windows } from '../lib/lattice';
+import type { Evening } from '../lib/evening';
+
+interface Props {
+  evening: Evening;
+  /** The date, in the page's digits. */
+  date: string;
+  /** Written under the date where a new month begins. */
+  month?: string;
+}
+const { evening, date, month } = Astro.props;
+
+const S = 100;
+const rings = ringsFor(evening.capacity);
+const slots = windows(evening.capacity);
+const cells = field(rings);
+const isSlot = new Set(slots.map((c) => `${c.q},${c.r}`));
+const panels = cells.filter((c) => c.ring >= 2 && !isSlot.has(`${c.q},${c.r}`));
+const frame = edges(cells).filter((e) => !e.cells.every((c) => c.ring <= 1));
+const w = Math.round((rings + 0.5) * SQ3 * S + 14);
+const h = Math.round((1.5 * rings + 1) * S + 14);
+// Three lines across a window are its closed leaves.
+const shut = [0, 1, 2].map((k) => `M${(Math.sin((k * Math.PI) / 3) * 86).toFixed(1)} ${(-Math.cos((k * Math.PI) / 3) * 86).toFixed(1)}L${(-Math.sin((k * Math.PI) / 3) * 86).toFixed(1)} ${(Math.cos((k * Math.PI) / 3) * 86).toFixed(1)}`).join('');
+const pane = hexPath({ x: 0, y: 0 }, S, 0.88);
+---
+
+<svg class="mini" viewBox={`${-w} ${-h} ${2 * w} ${2 * h}`} aria-hidden="true">
+  <path class="mini-open" d={outline(OPENING, S)} />
+  {panels.map((c) => <path class="mini-panel" d={hexPath(c, S)} />)}
+  {slots.map((c, i) => (
+    <g class={`mw is-${evening.turns[i]}`} transform={`translate(${(c.x * S).toFixed(1)} ${(c.y * S).toFixed(1)})`}>
+      <path d={pane} />
+      <path class="shut" d={shut} />
+      <circle r="42" />
+    </g>
+  ))}
+  <path class="mini-frame" d={edgePath(frame, S)} />
+  <path class="mini-shine" d={edgePath(frame, S)} />
+  <path class="mini-bead" d={beadPath(joints(frame), S)} />
+  <text class="mini-date" y={month ? -28 : 10}>{date}</text>
+  {month && <text class="mini-month" y="112">{month}</text>}
+</svg>

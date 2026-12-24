@@ -1,0 +1,30 @@
+# Private files that must never reach the public repository
+*.xlsx
+*.xls
+*.csv
+*.pdf
+*.zip
+uploads/
+_old-site/
+
+# Bookings, passwords and backups
+data/
+*.db
+*.db-shm
+*.db-wal
+.env
+.env.*
+!.env.example
+
+# Build output and tools
+node_modules/
+dist/
+.astro/
+test-results/
+playwright-report/
+.lighthouse/
+shots/
+*.log
+.DS_Store
+Thumbs.db
+.claude/

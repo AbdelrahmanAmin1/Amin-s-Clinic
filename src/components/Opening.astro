@@ -1,0 +1,157 @@
+---
+/** First screen: the doctor, the next evening, and its free turns as lit windows. */
+import Screen from './Screen.astro';
+import { PHONE, PHONE_SHOWN } from '../content/clinic';
+import { pages } from '../content/pages';
+import { ui } from '../content/ui';
+import { digits, sayDay, sayHours, type Lang } from '../lib/cairo';
+import { freeTurns } from '../lib/counts';
+import type { Evening } from '../lib/evening';
+
+interface Props {
+  lang: Lang;
+  evenings: Evening[];
+  today: string;
+  /** Patients can book from the site. */
+  online: boolean;
+}
+const { lang, evenings, today, online } = Astro.props;
+const t = pages[lang];
+const u = ui[lang];
+
+/** The nearest evening the clinic runs, and the nearest one with a free turn. */
+const coming = evenings.find((e) => e.state !== 'closed' && e.state !== 'over') ?? null;
+const free = online ? evenings.find((e) => e.state === 'free') ?? null : null;
+const evening = free ?? coming;
+
+const intro = !evening ? '' : evening.day === today ? u.tonight : evening === coming ? u.nextClinic : u.nextFree;
+const label = free
+  ? `${t.name}. ${sayDay(free.day, lang)}: ${freeTurns(free.free, free.capacity, lang)}`
+  : t.name;
+---
+
+<section class="opening">
+  <div class="wrap grid">
+    <div class="words">
+      <h1 class="name"><span>{t.lockup[0]}</span> <span>{t.lockup[1]}</span></h1>
+      <p class="role">{t.role}</p>
+      <p class="saved" id="saved" data-today={today} hidden>{u.saved}: <a class="link"></a></p>
+
+      <div class="next" id="opening-next">
+        {evening && (
+          <p class="when">
+            {intro}
+            <strong>{sayDay(evening.day, lang)}</strong>
+            <span>{sayHours(evening.opens, evening.closes, lang)}</span>
+          </p>
+        )}
+        <p class="free">{free ? freeTurns(free.free, free.capacity, lang) : online ? u.noEvening : u.phoneOnly}</p>
+        <div class="acts">
+          {free ? (
+            <Fragment>
+              <a class="btn" href="#book">{u.take(free.next!)}</a>
+              <a class="link" href="#book">{u.another}</a>
+            </Fragment>
+          ) : (
+            <a class="btn" href={`tel:${PHONE}`}>{u.call} <bdi dir="ltr">{digits(PHONE_SHOWN, lang)}</bdi></a>
+          )}
+        </div>
+      </div>
+    </div>
+    <div class="art" id="opening-screen">
+      <Screen id="open" photo states={free?.turns ?? []} text={(n) => digits(n, lang)} label={label} />
+    </div>
+  </div>
+</section>
+
+<style>
+  .opening {
+    position: relative;
+    overflow: clip;
+    background: var(--night);
+    color: var(--glass);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(24px, 4vw, 72px);
+    min-height: min(100svh, 900px);
+    padding-block: 96px 56px;
+  }
+  .words { position: relative; z-index: 2; }
+  /* Keeps the lattice from running through the text */
+  .words::before {
+    content: '';
+    position: absolute;
+    inset: -30% -14%;
+    z-index: -1;
+    background: radial-gradient(closest-side, var(--night) 46%, transparent);
+  }
+
+  .name {
+    font: 400 clamp(76px, 9.4vw, 148px)/1.17 var(--kufic);
+    font-variant-ligatures: normal;
+    word-spacing: 0.08em;
+    text-wrap: nowrap;
+  }
+  .name span { display: block; }
+  .name:lang(en) {
+    font: 780 clamp(50px, 6.3vw, 96px)/0.98 var(--text);
+    letter-spacing: -0.035em;
+  }
+  .role {
+    max-width: 24em;
+    margin-block-start: 22px;
+    color: var(--eosin);
+    font-size: clamp(18px, 1.5vw, 22px);
+    line-height: 1.6;
+  }
+
+  .saved {
+    margin-block-start: 18px;
+    padding: 10px 16px;
+    background: var(--liver);
+    font-weight: 600;
+  }
+
+  .next { margin-block-start: clamp(28px, 4.5vh, 52px); }
+  .when { font-size: 18px; line-height: 1.5; }
+  .when strong {
+    display: block;
+    font-weight: 740;
+    font-size: clamp(26px, 2.4vw, 34px);
+    line-height: 1.3;
+  }
+  .free { margin-block-start: 6px; color: var(--eosin); font-size: 18px; }
+  .acts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px 28px;
+    margin-block-start: 26px;
+  }
+
+  .art { position: relative; z-index: 1; }
+  .art :global(.screen) {
+    width: 100%;
+    height: min(74vh, 680px);
+  }
+
+  @media (max-width: 860px) {
+    .grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+      min-height: 0;
+      padding-block: 76px 44px;
+    }
+    .art { order: -1; margin-inline: calc(-1 * var(--gutter) + 6px); }
+    .art :global(.screen) { height: auto; }
+    .words::before { inset: 0 -20%; background: linear-gradient(transparent, var(--night) 12%); }
+    .name { font-size: clamp(64px, 20vw, 104px); }
+    .name:lang(en) { font-size: clamp(44px, 13.2vw, 72px); }
+    .role { margin-block-start: 14px; }
+    .next { margin-block-start: 26px; }
+    .acts .btn { width: 100%; }
+  }
+</style>

@@ -1,0 +1,94 @@
+---
+/** Forty years to scale: each post is a turned post, with a collar where the role changed. */
+import '../styles/chart.css';
+import { DEGREES, POSTS, doctor } from '../content/doctor';
+import { cairoNow, digits, type Lang } from '../lib/cairo';
+import { hexPath } from '../lib/lattice';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = doctor[lang];
+const [year, month] = cairoNow().day.split('-').map(Number) as [number, number];
+const today = year + (month - 1) / 12;
+const FIRST = 1986;
+const LAST = Math.ceil(today + 0.5);
+
+/** Place on the scale. Time runs the way the page reads. */
+const share = (y: number) => ((y - FIRST) / (LAST - FIRST)) * 100;
+const x = (y: number) => `${(lang === 'ar' ? 100 - share(y) : share(y)).toFixed(2)}%`;
+const bar = (from: number, to: number) => ({ x: x(lang === 'ar' ? to : from), width: `${(share(to) - share(from)).toFixed(2)}%` });
+const say = (y: number) => digits(Math.floor(y), lang);
+const DECADES = [1990, 2000, 2010, 2020];
+const bead = hexPath({ x: 0, y: 0 }, 8.6);
+---
+
+<ol class="chart career">
+  <li class="top" aria-hidden="true">
+    <span></span>
+    <svg class="scale">
+      {DECADES.map((y) => <text x={x(y)} y="14">{digits(y, lang)}</text>)}
+      <text class="now" x={x(today)} y="14">{t.now}</text>
+    </svg>
+  </li>
+  <li>
+    <div>
+      <h3>{t.study}</h3>
+      <ul>{DEGREES.map((d) => <li><span class="when">{say(d.year)}</span> {d.what[lang]}</li>)}</ul>
+    </div>
+    <div class="lane"><svg class="track" aria-hidden="true">
+      {DECADES.map((y) => <line class="rule" x1={x(y)} x2={x(y)} y1="0" y2="100%" />)}
+      <line class="today" x1={x(today)} x2={x(today)} y1="0" y2="100%" />
+      {DEGREES.map((d) => (
+        <svg x={x(d.year + 0.5)} y="50%" overflow="visible" data-tip={d.what[lang]} data-more={say(d.year)}>
+          <circle r="16" class="hit" /><path class="bead" d={bead} />
+        </svg>
+      ))}
+    </svg></div>
+  </li>
+  {POSTS.map((post) => (
+    <li>
+      <div>
+        <h3>{post.title[lang]}</h3>
+        <p class="when">{t.years(say(post.from), post.to ? say(post.to) : null)}</p>
+        <p>{post.text[lang]}</p>
+      </div>
+      <div class="lane"><svg class="track" aria-hidden="true">
+        {DECADES.map((y) => <line class="rule" x1={x(y)} x2={x(y)} y1="0" y2="100%" />)}
+        <line class="today" x1={x(today)} x2={x(today)} y1="0" y2="100%" />
+        <svg y="50%" overflow="visible">
+          <rect class="post" {...bar(post.from, post.to ?? today)} y="-7" height="14" />
+          <rect class="gleam" {...bar(post.from, post.to ?? today)} y="-5" height="2.5" />
+          <svg x={x(post.from)} overflow="visible"><rect class="collar" x="-4" y="-12" width="8" height="24" rx="3" /></svg>
+          {post.to && <svg x={x(post.to)} overflow="visible"><rect class="collar" x="-4" y="-12" width="8" height="24" rx="3" /></svg>}
+          {post.turns.map((turn) => (
+            <svg x={x(turn.at)} overflow="visible" data-tip={turn.what[lang]} data-more={say(turn.at)}>
+              <rect class="hit" x="-13" y="-18" width="26" height="36" /><rect class="ring" x="-3" y="-11" width="6" height="22" rx="3" />
+            </svg>
+          ))}
+        </svg>
+      </svg></div>
+    </li>
+  ))}
+</ol>
+
+<script>
+  import '../scripts/tips';
+</script>
+
+<style>
+  .chart > li > div:first-child { padding-block: 15px; }
+  ul { margin: 0; padding: 0; list-style: none; font-size: 16px; line-height: 1.55; }
+  .when { color: var(--vein); font-weight: 650; }
+  .hit { fill: transparent; }
+  .bead { fill: var(--liver); }
+  .post { fill: #7d3628; }
+  .gleam { fill: #b97460; }
+  .collar { fill: var(--liver); }
+  .ring { fill: #f1d9d0; stroke: var(--liver); stroke-width: 2; }
+  [data-tip]:hover .bead, .is-held .bead { fill: var(--artery); }
+  [data-tip]:hover .ring, .is-held .ring { fill: #fff; stroke: var(--artery); }
+  @media (max-width: 860px) {
+    .chart > li > div:first-child { padding-block: 18px 0; }
+    .top { position: sticky; inset-block-start: 0; z-index: 2; background: var(--glass); }
+  }
+</style>

@@ -1,0 +1,130 @@
+---
+/** Frame around the clinic's own pages. Arabic only: it is for reception. */
+import Page from './Page.astro';
+import { pages } from '../content/pages';
+
+interface Props { title: string; here: 'queue' | 'hours' }
+const { title, here } = Astro.props;
+
+const words = {
+  next: 'تم النداء.',
+  status: 'تم التغيير.',
+  undo: 'تم التراجع.',
+  added: 'أضيف في الدور',
+  saved: 'تم الحفظ.',
+  back: 'تراجع',
+  errors: {
+    network: 'لم يصل الطلب. تأكد من الإنترنت ثم حاول مرة أخرى.',
+    name: 'اكتب اسمًا من حرفين على الأقل.',
+    phone: 'رقم التليفون غير صحيح. صححه أو اتركه فارغًا.',
+    hours: 'راجع المواعيد: نصف ساعة على الأقل، وتنتهي قبل الرابعة صباحًا، ومن دور واحد إلى ٣٠ دورًا.',
+    dates: 'راجع التاريخ: يجب أن تكون النهاية بعد البداية، وألا تكون الفترة قد انتهت.',
+    full: 'اكتمل العدد الآن. راجع القائمة ثم أضف المريض بعد آخر دور.',
+    closed: 'العيادة مغلقة في هذا المساء.',
+    taken: 'أُعطي هذا الدور لمريض آخر، فلا يمكن إرجاعه.',
+    changed: 'تغيرت القائمة من جهاز آخر. راجعها ثم حاول مرة أخرى.',
+    request: 'لم يُفهم الطلب. أعد تحميل الصفحة.',
+  },
+};
+---
+
+<Page lang="ar" title={`${title} | شاشة العيادة`} hidden>
+  <a class="skip" href="#clinic">{pages.ar.skip}</a>
+  <header class="top">
+    <div class="wrap row">
+      <a class="mark" href="/clinic">الاستقبال</a>
+      <nav aria-label="شاشة العيادة">
+        <a href="/clinic" aria-current={here === 'queue' ? 'page' : undefined}>الأدوار</a>
+        <a href="/clinic/hours" aria-current={here === 'hours' ? 'page' : undefined}>المواعيد</a>
+      </nav>
+      <form method="post" action="/clinic"><button class="out" name="out" value="1">خروج</button></form>
+    </div>
+  </header>
+  <main class="on-light" id="clinic">
+    <div class="wrap"><slot /></div>
+  </main>
+  <div class="toast" id="toast" role="status" data-words={JSON.stringify(words)} hidden>
+    <span></span>
+    <button type="button" hidden>{words.back}</button>
+  </div>
+</Page>
+
+<script>
+  import '../scripts/clinic';
+</script>
+
+<style is:global>
+  #clinic { min-height: 100svh; padding-block: 28px 120px; background: var(--glass); color: var(--ink); font-size: 17px; }
+  #clinic h1 { font-size: clamp(28px, 3vw, 40px); font-weight: 760; }
+  #clinic h2 { font-size: 22px; font-weight: 740; }
+  #clinic .quiet { color: #5d4540; }
+
+  /* Buttons for reception: the same pointed ends, quieter colours. */
+  .act {
+    --tip: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 46px;
+    padding: 6px calc(var(--tip) + 12px);
+    border: 0;
+    background: #d5deda;
+    color: var(--ink);
+    font-weight: 650;
+    line-height: 1.3;
+    text-decoration: none;
+    clip-path: polygon(var(--tip) 0, calc(100% - var(--tip)) 0, 100% 50%, calc(100% - var(--tip)) 100%, var(--tip) 100%, 0 50%);
+  }
+  .act:hover { background: #c3cfca; }
+  .act.dark { background: var(--liver); color: var(--glass); }
+  .act.dark:hover { background: #6a221c; }
+  .act.warn { color: #8f2613; }
+  .act:focus-visible { outline: 0; box-shadow: inset 0 0 0 4px var(--vein); }
+  .act[disabled] { opacity: 0.5; cursor: not-allowed; }
+
+  #clinic label { display: block; font-weight: 650; }
+  #clinic input:not([type='checkbox'], [type='radio']) {
+    display: block;
+    width: 100%;
+    min-height: 48px;
+    margin-block-start: 4px;
+    padding: 8px 12px;
+    border: 2px solid #7a625c;
+    border-radius: 3px;
+    background: #fff;
+    font-weight: 450;
+  }
+  #clinic input[type='checkbox'], #clinic input[type='radio'] { width: 24px; height: 24px; margin: 0; accent-color: var(--vein); }
+  #clinic .tick { display: inline-flex; gap: 10px; align-items: center; min-height: 48px; cursor: pointer; }
+  #clinic .notice { padding: 14px 18px; background: #f6dfd7; border-inline-start: 6px solid var(--artery); font-weight: 600; }
+  #clinic .notice .act { margin-block-start: 8px; }
+
+  .toast {
+    position: fixed;
+    inset: auto 16px 20px;
+    z-index: 30;
+    width: fit-content;
+    max-width: calc(100% - 32px);
+    margin-inline: auto;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 12px 22px;
+    background: var(--night);
+    color: var(--glass);
+    font-weight: 600;
+  }
+  .toast[hidden], .toast [hidden] { display: none; }
+  .toast button { min-height: 44px; padding: 4px 12px; border: 0; background: none; color: var(--bile); font-weight: 750; text-decoration: underline; text-underline-offset: 0.3em; }
+</style>
+
+<style>
+  .top { background: var(--night); color: var(--glass); }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px clamp(16px, 3vw, 28px); min-height: 68px; padding-block: 6px; }
+  .mark { font: 400 32px/1 var(--kufic); font-variant-ligatures: normal; text-decoration: none; }
+  nav { display: flex; gap: clamp(16px, 3vw, 24px); }
+  nav a { padding-block: 10px; font-weight: 600; text-decoration: none; }
+  nav a[aria-current] { color: var(--bile); text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 0.45em; }
+  form { margin-inline-start: auto; }
+  .out { min-height: 44px; border: 0; background: none; text-decoration: underline; text-underline-offset: 0.3em; }
+</style>

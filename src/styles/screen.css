@@ -1,0 +1,98 @@
+/* The mashrabiya: windows, shutters and turned wood. Used by the opening
+   screen, the evening calendar, the booking window and the ticket. */
+
+.screen {
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.air-a { stop-color: #7a2a1c; stop-opacity: 0.6; }
+.air-b { stop-color: #240909; stop-opacity: 0; }
+.dim-a { stop-color: #240909; stop-opacity: 0; }
+.dim-b { stop-color: #1a0505; stop-opacity: 0.86; }
+.panels path { fill: #2f0e0b; }
+
+/* One window: light behind ribs that fan out from a round pane */
+.lit-a { stop-color: #ffeeb0; }
+.lit-b { stop-color: #e6c229; }
+.lit-c { stop-color: #b5801a; }
+.nxt-a { stop-color: #ffffff; }
+.nxt-b { stop-color: #ffe875; }
+.nxt-c { stop-color: #e6c229; }
+.brighter { opacity: 0; transition: opacity 0.4s; }
+.is-next .brighter, .is-mine .brighter { opacity: 1; }
+.ribs { fill: none; stroke: #4e1613; stroke-width: 3.2; }
+.hub { fill: #fff4c4; stroke: #4e1613; stroke-width: 7; transition: fill 0.4s; }
+.is-next .hub, .is-mine .hub { fill: #ffffff; }
+.is-idle .hub { fill: #f6da62; }
+.n {
+  fill: var(--ink);
+  font: 780 58px/1 var(--text);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+/* Six leaves fold in from the frame and meet in the middle */
+.leaf {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  transition: transform 0.55s cubic-bezier(0.3, 0.7, 0.2, 1);
+  stroke: #1d0706;
+  stroke-width: 1.5;
+}
+.is-free .leaf, .is-next .leaf, .is-mine .leaf, .is-idle .leaf { transform: scaleY(0); }
+.l0 { fill: #54201a; }
+.l1 { fill: #35100d; }
+.l2 { fill: #290b09; }
+.l3 { fill: #42160f; }
+.l4 { fill: #64281f; }
+.l5 { fill: #793529; }
+
+/* Turned wood, lit from the upper left */
+.wood-a { stop-color: #d08f78; }
+.wood-b { stop-color: #7d3628; }
+.wood-c { stop-color: #32100b; }
+.bead-a { stop-color: #f0c4b4; }
+.mould { fill: none; stroke: #35100c; stroke-width: 34; stroke-linejoin: round; }
+.mould-edge { fill: none; stroke: #7d3628; stroke-width: 3; stroke-linejoin: round; transform: scale(0.945); }
+
+/* The carved lattice beyond, fading with distance */
+.far-ribs { fill: none; stroke: #5b2118; stroke-width: 2.4; }
+.far-ring { fill: none; stroke: #5b2118; stroke-width: 26; stroke-linecap: round; }
+.far-frame { fill: none; stroke: #5b2118; stroke-width: 9; stroke-linecap: round; }
+.far-shine { fill: none; stroke: #8f4838; stroke-width: 2; transform: translate(-2px, -2.6px); }
+.far-joint { fill: none; stroke: #74301f; stroke-width: 24; stroke-linecap: round; }
+.f1 { opacity: 0.86; }
+.f2 { opacity: 0.62; }
+.f3 { opacity: 0.42; }
+.f4 { opacity: 0.26; }
+.f5 { opacity: 0.14; }
+
+@media (max-width: 860px) {
+  .f3, .f4, .f5 { display: none; }
+}
+
+/* On arrival the free windows open one after another. */
+@media (prefers-reduced-motion: no-preference) {
+  .is-free .leaf, .is-next .leaf, .is-mine .leaf, .is-idle .leaf {
+    animation: open 0.7s cubic-bezier(0.3, 0.7, 0.2, 1) backwards;
+  }
+  @keyframes open { from { transform: scaleY(1); } }
+  .win:nth-child(1) .leaf { animation-delay: 0.25s; }
+  .win:nth-child(2) .leaf { animation-delay: 0.32s; }
+  .win:nth-child(3) .leaf { animation-delay: 0.39s; }
+  .win:nth-child(4) .leaf { animation-delay: 0.46s; }
+  .win:nth-child(5) .leaf { animation-delay: 0.53s; }
+  .win:nth-child(6) .leaf { animation-delay: 0.6s; }
+  .win:nth-child(7) .leaf { animation-delay: 0.67s; }
+  .win:nth-child(8) .leaf { animation-delay: 0.74s; }
+  .win:nth-child(9) .leaf { animation-delay: 0.81s; }
+  .win:nth-child(10) .leaf { animation-delay: 0.88s; }
+  .win:nth-child(11) .leaf { animation-delay: 0.95s; }
+  .win:nth-child(n + 12) .leaf { animation-delay: 1.02s; }
+  .settled .leaf { animation-delay: 0s !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .leaf, .brighter, .hub { transition: none; }
+}

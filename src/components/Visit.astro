@@ -1,0 +1,104 @@
+---
+/** Where the clinic is and when it opens. The clinic is the one lit window in the wall. */
+import '../styles/screen.css';
+import Joinery from './Joinery.astro';
+import Window from './Window.astro';
+import { ADDRESS, AMBULANCE, MAP_EMBED, MAP_LINK, PHONE, PHONE_SHOWN } from '../content/clinic';
+import { ui } from '../content/ui';
+import { visit } from '../content/visit';
+import { digits, sayDay, sayHours, type Lang } from '../lib/cairo';
+import { beadPath, cell, edgePath, edges, field, hexPath, joints, rays, spindles } from '../lib/lattice';
+import { groupWeek, sayDays, sayGroup } from '../lib/week';
+import type { Season, WeekRow } from '../server/schedule';
+
+interface Props {
+  lang: Lang;
+  week: WeekRow[];
+  /** Date ranges with other hours, running now or soon. */
+  seasons: Season[];
+}
+const { lang, week, seasons } = Astro.props;
+const t = visit[lang];
+const S = 100;
+const wall = field(4);
+const near = edges([cell(0, 0)]);
+const far = edges(wall).filter((e) => !e.cells.some((c) => c.ring === 0));
+---
+
+<section class="visit later" id="visit" aria-labelledby="visit-title">
+  <div class="wrap grid">
+    <div>
+      <h2 class="head" id="visit-title">{t.heading}</h2>
+      <dl>
+        <dt>{t.address}</dt>
+        <dd>{ADDRESS[lang]}<br /><a class="link" href={MAP_LINK} target="_blank" rel="noopener">{t.maps}</a></dd>
+        <dt>{t.hours}</dt>
+        <dd>
+          <ul>
+            {groupWeek(week).map((g) => <li class:list={[!g.open && 'shut']}><span>{sayDays(g.days, lang)}</span> <span>{sayGroup(g, lang)}</span></li>)}
+            {seasons.map((s) => (
+              <li>
+                <span>{t.range(s.name, sayDay(s.from_day, lang, 'date'), sayDay(s.to_day, lang, 'date'))}</span>
+                <span>{s.closed ? t.closed : sayHours(s.opens, s.closes, lang)}</span>
+              </li>
+            ))}
+          </ul>
+        </dd>
+        <dt>{t.phone}</dt>
+        <dd><a class="btn" href={`tel:${PHONE}`}>{ui[lang].call} <bdi dir="ltr">{digits(PHONE_SHOWN, lang)}</bdi></a></dd>
+      </dl>
+      <p class="emergency">{t.emergency[0]} <a class="link" href={`tel:${AMBULANCE}`}>{digits(AMBULANCE, lang)}</a> {t.emergency[1]}</p>
+    </div>
+
+    <div class="map">
+      <svg viewBox="-300 -212 600 500" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <Joinery id="vw" />
+        <path class="wall" d={wall.map((c) => hexPath(c, S)).join('')} />
+        <path class="wall-ribs" d={wall.map((c) => rays(S, 12, 0.42, c)).join('')} />
+        <path class="wall-frame" d={edgePath(far, S)} />
+        <path class="wall-joint" d={beadPath(joints(far), S)} />
+        <Window id="vw" state="idle" />
+        {spindles(near, S).map((d) => <use href="#vw-s" transform={d} />)}
+        {joints(near).map((p) => <use href="#vw-p" x={(p[0] * S).toFixed(1)} y={(p[1] * S).toFixed(1)} />)}
+      </svg>
+      <button class="btn" type="button" data-map={MAP_EMBED} data-title={t.mapTitle} aria-describedby="map-note">{t.showMap}</button>
+      <p id="map-note">{t.mapNote}</p>
+    </div>
+  </div>
+</section>
+
+<script>
+  import '../scripts/map';
+</script>
+
+<style>
+  .visit { padding-block: clamp(64px, 9vw, 120px); background: var(--liver); color: var(--glass); }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(36px, 6vw, 96px); align-items: center; }
+  dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 26px 32px; margin-block-start: 28px; }
+  dt { color: var(--eosin); }
+  dd { margin: 0; }
+  li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 24px; max-width: 430px; padding-block: 5px; font-weight: 600; }
+  li:first-child { padding-block-start: 0; }
+  .shut { color: var(--eosin); font-weight: 400; }
+  .emergency { max-width: 34em; margin-block-start: 34px; padding-inline-start: 16px; border-inline-start: 4px solid #ff8d74; }
+
+  .map { position: relative; display: grid; align-content: end; justify-items: center; gap: 12px; height: 520px; padding: 24px; background: var(--night); text-align: center; overflow: hidden; }
+  .map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .map .btn, .map p { position: relative; }
+  .map p { padding: 4px 12px; background: var(--night); color: var(--eosin); font-size: 15px; line-height: 1.5; }
+  .map :global(iframe) { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #e8eae9; }
+  .wall { fill: #2c0c0a; }
+  .wall-ribs { fill: none; stroke: #451811; stroke-width: 2.4; }
+  .wall-frame { fill: none; stroke: #5b2118; stroke-width: 11; stroke-linecap: round; }
+  .wall-joint { fill: none; stroke: #74301f; stroke-width: 26; stroke-linecap: round; }
+
+  @media (max-width: 860px) {
+    .grid { grid-template-columns: minmax(0, 1fr); }
+    .map { height: 400px; margin-inline: calc(-1 * var(--gutter)); }
+  }
+  @media (max-width: 420px) {
+    dl { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+    dd + dt { margin-block-start: 18px; }
+    dd .btn { width: 100%; }
+  }
+</style>

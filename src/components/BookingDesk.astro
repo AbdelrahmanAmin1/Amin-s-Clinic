@@ -1,0 +1,203 @@
+---
+/** Pick an evening, leave a name and number, get a turn. */
+import Evenings from './Evenings.astro';
+import TurnWindow from './TurnWindow.astro';
+import { PHONE, PHONE_SHOWN } from '../content/clinic';
+import { ui } from '../content/ui';
+import { digits, sayDay, sayHours, type Lang } from '../lib/cairo';
+import type { Evening } from '../lib/evening';
+
+interface Props {
+  lang: Lang;
+  evenings: Evening[];
+  online: boolean;
+}
+const { lang, evenings, online } = Astro.props;
+const u = ui[lang];
+const chosen = evenings.find((e) => e.state === 'free') ?? null;
+const prefix = lang === 'en' ? '/en' : '';
+---
+
+<section class="desk" id="book" aria-labelledby="book-title">
+  <div class="wrap">
+    <h2 class="head" id="book-title">{online ? u.choose : u.byPhone}</h2>
+
+    {online ? (
+      <form
+        id="desk"
+        novalidate
+        data-lang={lang}
+        data-ticket={`${prefix}/t/`}
+        data-live={`/live/${lang}`}
+        data-sending={u.sending}
+        data-errors={JSON.stringify(u.errors)}
+      >
+        <p class="lead">{u.legend}</p>
+        <fieldset>
+          <legend class="sr">{u.evenings}</legend>
+          <Evenings lang={lang} evenings={evenings} chosen={chosen} />
+        </fieldset>
+
+        <div class="two">
+          <div class="yours" id="yours">
+            <TurnWindow id="yw" open={!!chosen} text={chosen?.next ? digits(chosen.next, lang) : ''} />
+            <div class="facts" aria-live="polite">
+              <p class="day" data-fill="when">{chosen && sayDay(chosen.day, lang)}</p>
+              <p data-fill="hours">{chosen && sayHours(chosen.opens, chosen.closes, lang)}</p>
+              <p class="around" data-fill="around">{chosen?.around && u.around(chosen.around)}</p>
+              <p class="small">{u.aroundNote}</p>
+            </div>
+          </div>
+
+          <div class="fields">
+            <p class="err" role="alert" data-err="form"></p>
+            <div class="field">
+              <label for="f-name">{u.name}</label>
+              <input id="f-name" name="name" type="text" autocomplete="name" maxlength="60" required aria-describedby="e-name" />
+              <p class="err" id="e-name" data-err="name"></p>
+            </div>
+            <div class="field">
+              <label for="f-phone">{u.phone}</label>
+              <input id="f-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="24" dir="ltr" required aria-describedby="h-phone e-phone" />
+              <p class="hint" id="h-phone">{u.phoneHint}</p>
+              <p class="err" id="e-phone" data-err="phone"></p>
+            </div>
+            <fieldset class="field">
+              <legend>{u.visit}</legend>
+              <div class="pair">
+                <label class="mark"><input type="radio" name="visit" value="new" checked /> <span>{u.visitNew}</span></label>
+                <label class="mark"><input type="radio" name="visit" value="follow" /> <span>{u.visitFollow}</span></label>
+              </div>
+            </fieldset>
+            <div class="trap" aria-hidden="true">
+              <label>Website <input name="website" type="text" tabindex="-1" autocomplete="off" /></label>
+            </div>
+            <div class="field">
+              <label class="mark"><input type="checkbox" name="consent" required aria-describedby="e-consent" /> <span>{u.consent}</span></label>
+              <p class="more"><a class="link" href={`${prefix}/privacy`}>{u.consentMore}</a></p>
+              <p class="err" id="e-consent" data-err="consent"></p>
+            </div>
+            <button class="btn submit" type="submit" disabled={!chosen}>{chosen?.next ? u.take(chosen.next) : u.full}</button>
+            <p class="small">{u.noSymptoms}</p>
+            <noscript><p class="err">{u.noScript}</p></noscript>
+          </div>
+        </div>
+      </form>
+    ) : (
+      <div class="phone">
+        <p class="lead">{u.byPhoneMore}</p>
+        <a class="btn" href={`tel:${PHONE}`}>{u.call} <bdi dir="ltr">{digits(PHONE_SHOWN, lang)}</bdi></a>
+      </div>
+    )}
+  </div>
+</section>
+
+<script>
+  import '../scripts/desk';
+</script>
+
+<style>
+  .desk {
+    background: var(--liver);
+    color: var(--glass);
+    padding-block: clamp(64px, 9vw, 120px);
+  }
+  form, .phone { margin-block-start: 14px; }
+  fieldset { min-width: 0; padding: 0; border: 0; }
+  .lead { max-width: 34em; color: var(--eosin); font-size: 1.1rem; }
+  form > fieldset { position: relative; z-index: 1; margin-block-start: clamp(28px, 4vw, 48px); }
+  .phone .btn { margin-block-start: 28px; }
+
+  .two {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: clamp(32px, 6vw, 96px);
+    align-items: center;
+    margin-block-start: clamp(56px, 7vw, 96px);
+  }
+  .yours { display: grid; justify-items: center; gap: 30px; text-align: center; }
+  .yours :global(.one) { width: min(100%, 330px); height: auto; }
+  .facts { position: relative; min-height: 9.5em; }
+  .day { font-size: clamp(26px, 2.6vw, 36px); font-weight: 740; line-height: 1.3; }
+  .around { font-size: 1.12rem; font-weight: 600; }
+  .small, .hint { color: var(--eosin); font-size: 15px; line-height: 1.6; }
+
+  .fields { display: grid; gap: 22px; max-width: 520px; }
+  .field > label:not(.mark), legend { display: block; padding: 0; margin-block-end: 8px; font-weight: 650; }
+  input[type='text'], input[type='tel'] {
+    width: 100%;
+    min-height: 58px;
+    padding: 10px 16px;
+    border: 0;
+    border-radius: 3px;
+    background: var(--glass);
+    color: var(--ink);
+    font-size: 1.1rem;
+  }
+  /* A phone number reads left to right, but its box still belongs to an Arabic form. */
+  :lang(ar) input[type='tel'] { text-align: end; }
+  .hint { margin-block-start: 6px; }
+  .pair { display: flex; flex-wrap: wrap; gap: 14px 34px; }
+
+  /* Choices are small windows: dark until chosen, then lit. */
+  .mark { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; line-height: 1.6; }
+  .mark input {
+    flex: none;
+    width: 28px;
+    height: 32px;
+    margin: 0;
+    appearance: none;
+    background: var(--eosin);
+    clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  .mark input::before {
+    content: '';
+    width: 22px;
+    height: 25px;
+    background: var(--night);
+    clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+    grid-area: 1 / 1;
+  }
+  .mark input:checked { background: var(--bile); }
+  .mark input:checked::before { background: var(--bile); }
+  .mark input[type='checkbox']:checked::after {
+    content: '';
+    grid-area: 1 / 1;
+    z-index: 1;
+    width: 15px;
+    height: 12px;
+    background: var(--ink);
+    clip-path: polygon(0 52%, 14% 38%, 38% 64%, 86% 4%, 100% 18%, 39% 100%);
+  }
+  .mark input[type='radio']:checked::after {
+    content: '';
+    grid-area: 1 / 1;
+    z-index: 1;
+    width: 11px;
+    height: 12px;
+    background: var(--ink);
+    clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  }
+  .mark:focus-within:has(:focus-visible) { outline: 3px solid var(--bile); outline-offset: 5px; border-radius: 2px; }
+  .more { margin-block-start: 4px; margin-inline-start: 40px; font-size: 15px; }
+
+  .err { color: #ffc2b1; font-weight: 600; line-height: 1.55; }
+  .err:empty { display: none; }
+  .err:not(:empty) { margin-block-start: 6px; }
+  .err[data-err='form']:not(:empty) { margin: 0; padding: 12px 16px; background: #6d1d12; border-inline-start: 5px solid #ff8d74; }
+  [aria-invalid='true'] { box-shadow: inset 0 0 0 3px #d8482c; }
+  .submit { justify-self: start; min-width: min(100%, 280px); min-height: 66px; font-size: 1.24rem; }
+  .trap { position: absolute; inset-inline-start: -9999px; width: 1px; height: 1px; overflow: hidden; }
+
+  @media (max-width: 860px) {
+    .two { grid-template-columns: minmax(0, 1fr); gap: 36px; margin-block-start: 48px; }
+    .yours { gap: 20px; scroll-margin-top: 16px; }
+    .yours :global(.one) { width: 220px; }
+    .facts { min-height: 0; }
+    .fields { justify-self: center; width: 100%; }
+    .submit { width: 100%; }
+  }
+</style>

@@ -1,0 +1,181 @@
+---
+/** Published papers as cells on one scale of years, a strip for each subject, then the full list. */
+import '../styles/chart.css';
+import { ORCID } from '../content/clinic';
+import { GUIDELINES, PAPERS, TOPICS, research, type Paper } from '../content/papers';
+import { digits, type Lang } from '../lib/cairo';
+import { papers as countPapers } from '../lib/counts';
+import { hexPath } from '../lib/lattice';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = research[lang];
+const FIRST = 2006.4;
+const LAST = 2024.6;
+const share = (y: number) => ((y - FIRST) / (LAST - FIRST)) * 100;
+const x = (y: number) => `${(lang === 'ar' ? 100 - share(y) : share(y)).toFixed(2)}%`;
+const bead = hexPath({ x: 0, y: 0 }, 8.6);
+const STEP = 19;
+const MARKS = [2010, 2015, 2020];
+
+const strips = TOPICS.map((topic) => {
+  const list = PAPERS.filter((p) => p.topic === topic).sort((a, b) => a.year - b.year || a.n - b.n);
+  const height = new Map<number, number>();
+  const cells = list.map((p) => {
+    const k = height.get(p.year) ?? 0;
+    height.set(p.year, k + 1);
+    return { p, k };
+  });
+  return { topic, list: [...list].reverse(), cells, most: Math.max(...height.values()) };
+});
+const link = (p: Paper) => p.doi && `https://doi.org/${p.doi}`;
+---
+
+<section class="research on-light later" id="research" aria-labelledby="research-title">
+  <div class="wrap">
+    <h2 class="head" id="research-title">{t.heading}</h2>
+    <p class="lead">{t.lead}</p>
+
+    <ol class="chart">
+      <li aria-hidden="true">
+        <span></span>
+        <svg class="scale">{MARKS.map((y) => <text x={x(y)} y="14">{digits(y, lang)}</text>)}</svg>
+      </li>
+      {strips.map((s) => (
+        <li>
+          <div class="topic">
+            <h3>{t.topics[s.topic]}</h3>
+            <p>{countPapers(s.list.length, lang)}</p>
+          </div>
+          <div class={`lane most-${s.most}`}>
+            <svg class="track" aria-hidden="true">
+              {MARKS.map((y) => <line class="rule" x1={x(y)} x2={x(y)} y1="0" y2="100%" />)}
+              <line class="floor" x1="0" x2="100%" y1="100%" y2="100%" />
+              <svg y="100%" overflow="visible">
+                {s.cells.map(({ p, k }) => (
+                  <svg
+                    x={x(p.year)}
+                    y={-STEP * k - 14}
+                    overflow="visible"
+                    data-tip={p.title}
+                    data-more={`${p.journal}, ${p.year}`}
+                    data-lang="en"
+                    data-href={link(p)}
+                    data-open={t.open}
+                  >
+                    <rect class="hit" x="-11" y={-STEP / 2} width="22" height={STEP} /><path class="bead" d={bead} />
+                  </svg>
+                ))}
+              </svg>
+            </svg>
+          </div>
+        </li>
+      ))}
+    </ol>
+    <p class="trials">{t.trials}</p>
+
+    <div class="lists">
+      <h3>{t.list}</h3>
+      {strips.map((s) => (
+        <details>
+          <summary>{t.topics[s.topic]} <span>{countPapers(s.list.length, lang)}</span></summary>
+          <ol dir="ltr" lang="en">
+            {s.list.map((p) => (
+              <li>
+                <span class="year">{p.year}</span>
+                <div>
+                  {p.doi ? <a class="link" href={link(p)} target="_blank" rel="noopener">{p.title}</a> : p.title}
+                  <span class="journal">{p.journal}</span>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </details>
+      ))}
+      <details>
+        <summary>{t.guidelines} <span>{t.guidelineCount}</span></summary>
+        <ul>
+          {GUIDELINES.map((g) => (
+            <li>
+              {g.link ? <a class="link" href={g.link} target="_blank" rel="noopener">{g.title[lang]}</a> : g.title[lang]}
+              <span class="journal">{g.by[lang]}</span>
+            </li>
+          ))}
+        </ul>
+      </details>
+      <p class="orcid"><a class="link" href={ORCID} target="_blank" rel="noopener">{t.orcid}</a></p>
+    </div>
+
+  </div>
+</section>
+
+<style>
+  /* Reaches up one pixel, or some widths show a dark line between this and the light section above. */
+  .research { margin-block-start: -1px; padding-block: 41px clamp(64px, 9vw, 120px); background: var(--glass); color: var(--ink); }
+  .head { color: var(--liver); }
+  .lead { max-width: 38em; margin-block: 14px 34px; font-size: 1.1rem; }
+
+  .topic { padding-block: 12px; }
+  .topic p { color: var(--vein); font-weight: 650; }
+  .floor { stroke: #a89a94; stroke-width: 1; }
+  .hit { fill: transparent; }
+  .bead { fill: var(--liver); }
+  [data-tip]:hover .bead, .is-held .bead { fill: var(--artery); }
+  /* Room for the tallest pile of cells, plus a little air. */
+  .most-1 { min-height: 70px; }
+  .most-2 { min-height: 80px; }
+  .most-3 { min-height: 88px; }
+  .most-4 { min-height: 106px; }
+  .most-5 { min-height: 125px; }
+  .most-6 { min-height: 144px; }
+  .trials { max-width: 46em; margin-block-start: 26px; }
+
+  .lists { margin-block-start: clamp(40px, 5vw, 64px); }
+  .lists h3 { margin-block-end: 12px; font-size: 22px; }
+  summary {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 62px;
+    padding-block: 12px;
+    border-block-start: 1px solid #c3d2cc;
+    font-weight: 700;
+    font-size: 1.1rem;
+    line-height: 1.4;
+    text-wrap: balance;
+    cursor: pointer;
+    list-style: none;
+  }
+  summary::-webkit-details-marker { display: none; }
+  /* A small window that lights when the list is open. */
+  summary::before {
+    content: '';
+    flex: none;
+    width: 20px;
+    height: 23px;
+    background: var(--liver);
+    clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  }
+  details[open] summary::before { background: var(--bile); }
+  details:last-of-type { border-block-end: 1px solid #c3d2cc; }
+  summary span { flex: none; color: var(--vein); font-weight: 600; }
+  details ol { display: grid; gap: 16px; padding-block: 6px 28px; }
+  details li { max-width: 60em; line-height: 1.5; }
+  details ol li { display: grid; grid-template-columns: 56px minmax(0, 1fr); }
+  .year { color: var(--vein); font-weight: 650; }
+  .journal { display: block; color: #5c4440; font-size: 16px; }
+
+  details ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 18px 48px; padding-block: 6px 28px; }
+  details .link { font-weight: 600; }
+  .orcid { margin-block-start: 26px; font-weight: 600; }
+
+  @media (max-width: 860px) {
+    .topic { padding-block: 14px 0; }
+    .most-1 { min-height: 38px; }
+    .most-2 { min-height: 56px; }
+    .most-3 { min-height: 75px; }
+    .most-4 { min-height: 94px; }
+    .most-5 { min-height: 113px; }
+    .most-6 { min-height: 132px; }
+  }
+</style>

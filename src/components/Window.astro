@@ -1,0 +1,28 @@
+---
+/** One window: lit behind its ribs, or folded shut. Goes inside an <svg> with <Joinery>. */
+import { SQ3 } from '../lib/lattice';
+import type { WindowState } from '../lib/evening';
+
+interface Props {
+  id: string;
+  state: WindowState | 'idle';
+  /** What is written in the round pane. */
+  text?: string;
+  at?: { x: number; y: number };
+  turn?: number;
+}
+const { id, state, text = '', at = { x: 0, y: 0 }, turn } = Astro.props;
+const S = 100;
+const leaf = `M${-S / 2} ${-(SQ3 / 2) * S}H${S / 2}L0 0Z`;
+---
+
+<g class={`win is-${state}`} data-turn={turn} transform={`translate(${(at.x * S).toFixed(1)} ${(at.y * S).toFixed(1)})`}>
+  <use href={`#${id}-pane`} fill={`url(#${id}-lit)`} />
+  <use href={`#${id}-pane`} class="brighter" fill={`url(#${id}-nxt)`} />
+  <use href={`#${id}-r`} class="ribs" />
+  <circle class="hub" r="50" />
+  <text class="n" y="2">{text}</text>
+  {[0, 1, 2, 3, 4, 5].map((k) => (
+    <g transform={`rotate(${30 + 60 * k})`}><path class={`leaf l${k}`} d={leaf} /></g>
+  ))}
+</g>

@@ -1,0 +1,104 @@
+---
+/** The clinic's weekly hours, date ranges and online-booking settings. */
+import ClinicShell from '../../components/ClinicShell.astro';
+import { digits, sayDay, sayHours, sayWeekday } from '../../lib/cairo';
+import { clinicState } from '../../server/clinic';
+import { signedIn } from '../../server/http';
+import { clinicDb } from '../../server/live';
+
+if (!signedIn(Astro.cookies)) return Astro.redirect('/clinic');
+
+const s = clinicState(clinicDb(), null);
+const d = (n: number) => digits(n, 'ar');
+// The clinic's week starts on Saturday.
+const week = [6, 0, 1, 2, 3, 4, 5].map((n) => s.week.find((w) => w.weekday === n)!);
+---
+
+<ClinicShell title="المواعيد والإعدادات" here="hours">
+  <h1>المواعيد والإعدادات</h1>
+
+  <section>
+    <h2>الحجز من الموقع</h2>
+    <form data-act="settings" id="settings">
+      <label class="tick big"><input type="checkbox" name="online" checked={s.settings.online} /> المرضى يحجزون من الموقع</label>
+      <p class="quiet">شغّله بعد مراجعة المواعيد وعدد الأدوار. أضف كل حجز بالتليفون من هذه الشاشة، حتى لا يعرض الموقع دورًا محجوزًا.</p>
+      <label class="tick"><input type="checkbox" name="showAround" checked={s.settings.showAround} /> أظهر للمريض وقتًا تقريبيًا</label>
+      <label class="tick"><input type="checkbox" name="showNow" checked={s.settings.showNow} /> أظهر للمريض الدور الموجود مع الدكتور الآن</label>
+      <div class="two">
+        <label>أيام الحجز القادمة <input type="number" name="horizon" min="1" max="28" value={s.settings.horizon} required /></label>
+        <label>يتوقف الحجز قبل النهاية (بالدقائق) <input type="number" name="lastCall" min="0" max="240" step="5" value={s.settings.lastCall} required /></label>
+      </div>
+      <button class="act dark">احفظ الإعدادات</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>أيام الأسبوع</h2>
+    <p class="quiet">المواعيد المعتادة. لتغيير مساء واحد، افتحه من صفحة الأدوار.</p>
+    <div class="week">
+      {week.map((w) => (
+        <form data-act="week" id={`week-${w.weekday}`}>
+          <input type="hidden" name="weekday" value={w.weekday} data-number />
+          <label class="tick day"><input type="checkbox" name="open" checked={w.open} /> {sayWeekday(w.weekday, 'ar')}</label>
+          <label>من <input type="time" name="opens" value={w.opens} required /></label>
+          <label>إلى <input type="time" name="closes" value={w.closes} required /></label>
+          <label>الأدوار <input type="number" name="capacity" min="1" max="30" value={w.capacity} required /></label>
+          <button class="act dark" aria-label={`احفظ ${sayWeekday(w.weekday, 'ar')}`}>احفظ</button>
+        </form>
+      ))}
+    </div>
+  </section>
+
+  <section>
+    <h2>فترات بمواعيد مختلفة</h2>
+    <p class="quiet">مثل رمضان أو إجازة. تسري على أيام العمل المعتادة فقط.</p>
+    {s.seasons.length > 0 && (
+      <ul class="seasons">
+        {s.seasons.map((x) => (
+          <li>
+            <div>
+              <b>{x.name}</b>
+              <p>من {sayDay(x.from_day, 'ar', 'full')} إلى {sayDay(x.to_day, 'ar', 'full')}</p>
+              <p class="quiet">{x.closed ? 'العيادة مغلقة' : `${sayHours(x.opens, x.closes, 'ar')}، عدد الأدوار ${d(x.capacity)}`}</p>
+            </div>
+            <button class="act warn" type="button" id={`unseason-${x.id}`} data-act={JSON.stringify({ do: 'unseason', id: x.id })}>احذف الفترة</button>
+          </li>
+        ))}
+      </ul>
+    )}
+    <form data-act="season" id="season">
+      <label>اسم الفترة <input name="name" type="text" maxlength="40" required /></label>
+      <div class="two">
+        <label>من يوم <input type="date" name="from" min={s.today} required /></label>
+        <label>إلى يوم <input type="date" name="to" min={s.today} required /></label>
+      </div>
+      <label class="tick"><input type="checkbox" name="closed" /> العيادة مغلقة طوال الفترة</label>
+      <div class="three">
+        <label>من <input type="time" name="opens" value="20:00" required /></label>
+        <label>إلى <input type="time" name="closes" value="23:00" required /></label>
+        <label>الأدوار <input type="number" name="capacity" min="1" max="30" value="12" required /></label>
+      </div>
+      <button class="act dark">أضف الفترة</button>
+    </form>
+  </section>
+</ClinicShell>
+
+<style>
+  section { margin-block-start: 40px; }
+  section > form { display: grid; gap: 12px; justify-items: start; max-width: 640px; margin-block-start: 14px; }
+  .big { font-size: 20px; }
+  .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; width: 100%; align-items: end; }
+  .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; width: 100%; }
+  .week { margin-block-start: 14px; }
+  .week form { display: grid; grid-template-columns: 9em repeat(3, minmax(0, 160px)) max-content; gap: 14px; align-items: end; padding-block: 12px; border-block-start: 2px solid #cbd6d1; }
+  .day { font-size: 18px; }
+  .seasons li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; max-width: 640px; margin-block-start: 14px; padding: 14px 18px; background: #dce4e0; }
+  section > label, form > label:not(.tick) { width: 100%; }
+
+  @media (max-width: 700px) {
+    .week form { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .week .day { grid-column: 1 / -1; }
+    .week .act { grid-column: 1 / -1; justify-self: start; }
+    .two { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>

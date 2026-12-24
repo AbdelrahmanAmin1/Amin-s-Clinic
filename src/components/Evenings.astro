@@ -1,0 +1,100 @@
+---
+/** The coming evenings, each a small screen that can be picked. */
+import MiniScreen from './MiniScreen.astro';
+import { ui } from '../content/ui';
+import { digits, sayDay, sayHours, type Lang } from '../lib/cairo';
+import { freeShort } from '../lib/counts';
+import type { Evening } from '../lib/evening';
+
+interface Props {
+  lang: Lang;
+  evenings: Evening[];
+  chosen: Evening | null;
+}
+const { lang, evenings, chosen } = Astro.props;
+const u = ui[lang];
+const room = (e: Evening) =>
+  ({ free: freeShort(e.free, lang), full: u.full, closed: u.shut, over: u.over })[e.state];
+---
+
+<div class="evenings" id="evenings">
+  {evenings.map((e, i) => (
+    <label class={`eve ${e.state}`}>
+      <input
+        class="sr"
+        type="radio"
+        name="day"
+        value={e.day}
+        disabled={e.state !== 'free'}
+        checked={e.day === chosen?.day}
+        data-turn={e.next && digits(e.next, lang)}
+        data-when={sayDay(e.day, lang)}
+        data-hours={sayHours(e.opens, e.closes, lang)}
+        data-around={e.around && u.around(e.around)}
+        data-take={e.next && u.take(e.next)}
+      />
+      <MiniScreen
+        evening={e}
+        date={digits(Number(e.day.slice(8)), lang)}
+        month={i === 0 || e.day.endsWith('-01') ? sayDay(e.day, lang, 'month') : undefined}
+      />
+      <span class="weekday" aria-hidden="true">{sayDay(e.day, lang, 'weekday')}</span>
+      <span class="sr">{sayDay(e.day, lang)}: </span>
+      <span class="room">{room(e)}</span>
+    </label>
+  ))}
+</div>
+
+<style is:global>
+  .evenings {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 34px clamp(10px, 1.6vw, 26px);
+  }
+  .eve {
+    display: block;
+    text-align: center;
+    line-height: 1.4;
+    cursor: pointer;
+  }
+  .eve.full, .eve.closed, .eve.over { cursor: default; }
+  .weekday { display: block; margin-block-start: 8px; font-weight: 700; font-size: 17px; }
+  .room { display: block; color: var(--eosin); font-size: 15px; }
+
+  .mini { display: block; width: 100%; height: auto; overflow: visible; }
+  .mini-open { fill: var(--night); transition: fill 0.25s; }
+  .mini-panel { fill: #35100d; }
+  .mini-frame { fill: none; stroke: #7d3628; stroke-width: 15; stroke-linecap: round; }
+  .mini-shine { fill: none; stroke: #b0705c; stroke-width: 4; transform: translate(-2px, -4px); }
+  .mini-bead { fill: none; stroke: #96503f; stroke-width: 25; stroke-linecap: round; }
+  .mw path { fill: #35100d; transition: fill 0.4s; }
+  .mw circle { fill: transparent; }
+  .mw .shut { fill: none; stroke: #6b2a20; stroke-width: 6; }
+  .mw.is-free path, .mw.is-next path { fill: var(--bile); }
+  .mw.is-free .shut, .mw.is-next .shut { stroke: none; }
+  .mw.is-free circle { fill: #f8dc68; }
+  .mw.is-next circle { fill: #ffffff; }
+  .mini-date {
+    fill: var(--glass);
+    font: 760 218px/1 var(--text);
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+  .mini-month { fill: var(--eosin); font: 600 84px/1 var(--text); text-anchor: middle; dominant-baseline: central; }
+  .mini-month:lang(en) { font-size: 104px; }
+
+  .eve.closed .mini, .eve.over .mini { opacity: 0.42; }
+  .eve:hover input:enabled ~ .mini .mini-open { fill: #5e2019; }
+  .eve input:checked ~ .mini .mini-open { fill: var(--bile); }
+  .eve input:checked ~ .mini .mini-date { fill: var(--ink); }
+  .eve input:checked ~ .mini .mini-month { fill: var(--liver); }
+  .eve input:checked ~ .weekday { color: var(--bile); }
+  .eve input:focus-visible ~ .mini { outline: 3px solid var(--bile); outline-offset: 6px; border-radius: 4px; }
+
+  @media (max-width: 860px) {
+    .evenings { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 24px 14px; }
+    .weekday { font-size: 16px; margin-block-start: 6px; }
+    .room { font-size: 14px; }
+    .mini-month:lang(ar) { font-size: 94px; }
+  }
+</style>

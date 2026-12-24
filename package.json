@@ -1,0 +1,35 @@
+{
+  "name": "amins-clinic",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Clinic website with live turn booking. Arabic and English.",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "start": "node ./dist/server/entry.mjs",
+    "check": "astro check",
+    "test": "vitest run",
+    "test:browser": "playwright test",
+    "set-password": "node scripts/set-password.mjs"
+  },
+  "dependencies": {
+    "@astrojs/node": "11.2.2",
+    "@fontsource-variable/fustat": "5.3.1",
+    "@fontsource/qahiri": "5.3.2",
+    "astro": "7.5.3",
+    "better-sqlite3": "13.2.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
+    "@types/better-sqlite3": "9.6.0",
+    "@types/node": "26.6.12",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}

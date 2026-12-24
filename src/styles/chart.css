@@ -1,0 +1,44 @@
+/* The career and the papers: one ink, thin marks, quiet rules. */
+.chart { margin: 0; padding: 0; list-style: none; }
+.chart > li {
+  display: grid;
+  grid-template-columns: minmax(240px, 340px) minmax(0, 1fr);
+  column-gap: clamp(20px, 3.4vw, 48px);
+  align-items: center;
+}
+.chart h3 { font-size: 19px; font-weight: 740; line-height: 1.35; }
+.chart > li p { font-size: 16px; line-height: 1.55; }
+.lane { position: relative; align-self: stretch; min-height: 44px; }
+.track { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.rule { stroke: #b9cbc4; stroke-width: 1; }
+.today { stroke: var(--vein); stroke-width: 1.5; }
+.scale { display: block; width: 100%; height: 26px; overflow: visible; }
+.scale text { fill: #5c4440; font: 600 15px/1 var(--text); text-anchor: middle; }
+.scale .now { fill: var(--vein); font-weight: 740; }
+.chart [data-tip] { cursor: pointer; }
+
+.tip {
+  position: absolute;
+  z-index: 30;
+  display: grid;
+  gap: 4px;
+  width: max-content;
+  max-width: min(340px, calc(100vw - 24px));
+  padding: 12px 16px;
+  background: var(--night);
+  color: var(--glass);
+  font-size: 15px;
+  line-height: 1.5;
+  border-radius: 3px;
+  pointer-events: none;
+}
+.tip.held { pointer-events: auto; }
+.tip[hidden] { display: none; }
+.tip strong { font-weight: 650; }
+.tip span { color: var(--eosin); }
+.tip a { justify-self: start; margin-block-start: 4px; padding-block: 6px; color: var(--bile); font-weight: 650; }
+
+@media (max-width: 860px) {
+  .chart > li { grid-template-columns: minmax(0, 1fr); row-gap: 8px; }
+  .lane { min-height: 40px; }
+}
