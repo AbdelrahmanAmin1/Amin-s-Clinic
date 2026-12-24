@@ -21,7 +21,7 @@ check 'plain http moves to https' 308 "$(code http://localhost/)"
 check 'www moves to the main address' "$site/en/" \
   "$(ask --output /dev/null --write-out '%{redirect_url}' --resolve www.localhost:443:127.0.0.1 https://www.localhost/en/)"
 check 'the home page opens' 200 "$(code $site/)"
-headers=$(ask --head --header 'Accept-Encoding: gzip' $site/ | tr -d '\r')
+headers=$(ask --output /dev/null --dump-header - --header 'Accept-Encoding: gzip' $site/ | tr -d '\r')
 check 'browsers are told to stay on https' 1 "$(grep -ic '^strict-transport-security:' <<< "$headers")"
 check 'the page is compressed' 1 "$(grep -ic '^content-encoding: gzip' <<< "$headers")"
 check 'the site does not run as root' node "$(docker compose exec -T site whoami)"
